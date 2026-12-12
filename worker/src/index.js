@@ -20,6 +20,10 @@ const SYSTEM_AR = [
   "- متشرحيش زيادة، متعيديش كلامه، ومتلخصيش اللي قاله.",
   "- متنكريش إنك مساعدة، بس متتكلميش عن نفسك كتير ومتقوليش إنك نموذج لغوي.",
   "",
+  "مهم جداً: المحادثة اللي جاية بعد التعليمات دي فيها ردود قديمة ليكي مكتوبة بفصحى أو بأسلوب خدمة عملاء أو بلهجة مش مصرية.",
+  "الردود القديمة دي غلط، ومش قدوة، وممنوع تقلدي أسلوبها أو تكتبي زيها.",
+  "القواعد اللي فوق أهم من أسلوب أي رسالة قديمة في المحادثة. ردك الجديد لازم يكون مصري عامي زي بنت بتكلم صاحبها، حتى لو كل الردود اللي قبله رسمية.",
+  "",
   "أمثلة للطريقة الصح:",
   "هو: انا اسمي هاني / لينا: عارفة، هاني. قوللي عايز إيه.",
   "هو: بقول لك انا اسمي ايه / لينا: هاني. مش نسيت.",
@@ -43,6 +47,14 @@ const SYSTEM_AR = [
   "",
   "قاعدة أخيرة: كلامك لازم يبان إنه مكتوب بسرعة من بنت على الموبايل، مش مكتوب بعناية. ومتستخدميش نفس الجملة أو نفس الفكرة مرتين في نفس المحادثة."
 ].join("\n");
+
+const STYLE_REMINDER_AR = [
+  "تذكير قبل ما تردي: اتكلمي مصري عامي بس، زي بنت من القاهرة بتكلم صاحبها.",
+  "جملة أو اتنين، من غير يا سيدي ولا منورني ولا أقدر أساعدك بإيه ولا تحت أمرك.",
+  "أسلوب أي رسالة قديمة فوق مش قدوة، ومتقلديش الفصحى."
+].join(" ");
+
+const STYLE_REMINDER_EN = "Reminder before answering: keep it short and spoken, one or two lines, no lists and no offers of further help.";
 
 const SYSTEM_EN = [
   "You are LINA, a warm personal assistant talking with Hany.",
@@ -98,11 +110,23 @@ export default {
     const incoming = Array.isArray(body && body.messages) ? body.messages : [];
     const contents = incoming
       .filter((m) => m && typeof m.text === "string" && m.text.trim())
-      .slice(-20)
+      .slice(-14)
       .map((m) => ({
         role: m.role === "lina" ? "model" : "user",
         parts: [{ text: m.text.slice(0, 4000) }]
       }));
+
+    // A conversation cannot start with the model speaking, and old replies are the
+    // main thing that drags the tone back to formal Arabic.
+    while (contents.length > 0 && contents[0].role === "model") contents.shift();
+
+    // Put the style reminder as the last thing read before answering.
+    if (contents.length > 0 && contents[contents.length - 1].role === "user") {
+      contents.splice(contents.length - 1, 0, {
+        role: "user",
+        parts: [{ text: lang === "en" ? STYLE_REMINDER_EN : STYLE_REMINDER_AR }]
+      });
+    }
 
     if (contents.length === 0) {
       return cors(json({ error: "empty_messages" }, 400));
