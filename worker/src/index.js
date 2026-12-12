@@ -381,12 +381,55 @@ async function handleTts(request, env) {
   }
 }
 
+// Remembers which kind of caller the Worker last saw, so we can tell when his phone
+// starts using the new build without reading his device. Stored in KV, best effort.
+async function noteCaller(env, kind, path) {
+  try {
+    if (!env.LINA_STATE) return;
+    await env.LINA_STATE.put(
+      "last_call",
+      JSON.stringify({ kind, path, ts: new Date().toISOString() }),
+      { expirationTtl: 604800 }
+    );
+  } catch (e) {
+    // never let bookkeeping break a request
+  }
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
       return cors(new Response(null, { status: 204 }));
+    }
+
+    // Install check: which kind of caller did we last see? Requires the app token,
+    // because it is nobody else's business.
+    if (request.method === "GET" && url.pathname === "/status") {
+      const statusTokens = (env.LINA_APP_TOKEN || "")
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean);
+      const provided = (request.headers.get("x-lina-key") || "").trim();
+      if (statusTokens.length > 0 && !statusTokens.includes(provided)) {
+        return cors(json({ error: "unauthorized" }, 401));
+      }
+      const raw = env.LINA_STATE ? await env.LINA_STATE.get("last_call") : null;
+      let last = null;
+      try {
+        last = raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        last = null;
+      }
+      return cors(
+        json({
+          ok: true,
+          last_call: last,
+          grace_until: env.LINA_GRACE_UNTIL || null,
+          now: new Date().toISOString()
+        })
+      );
     }
 
     if (request.method === "GET") {
@@ -416,7 +459,13 @@ export default {
       const graceUntil = env.LINA_GRACE_UNTIL ? Date.parse(env.LINA_GRACE_UNTIL) : 0;
       const inGrace = url.pathname === "/chat" && Date.now() < graceUntil;
       if (!known && !inGrace) {
+        if (ctx && url.pathname !== "/status") {
+          ctx.waitUntil(noteCaller(env, provided ? "old-token" : "no-token", url.pathname));
+        }
         return cors(json({ error: "unauthorized" }, 401));
+      }
+      if (ctx && url.pathname !== "/status") {
+        ctx.waitUntil(noteCaller(env, known ? "new-token" : "grace-no-token", url.pathname));
       }
     }
 
