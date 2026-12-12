@@ -37,6 +37,9 @@ fun SettingsScreen(
     onSetHandsFree: (Boolean) -> Unit,
     onSelectVoice: (String) -> Unit,
     onSampleVoice: (String) -> Unit,
+    onSamplePhoneVoice: () -> Unit,
+    onSampleCloudVoice: () -> Unit,
+    onSetVoiceMode: (String) -> Unit,
     onClearConversation: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -105,27 +108,51 @@ fun SettingsScreen(
             Switch(checked = state.handsFree, onCheckedChange = onSetHandsFree)
         }
 
-        if (state.voices.isNotEmpty()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = text.voiceCloudTitle, color = LinaInk, fontSize = 15.sp)
+                Text(text = text.voiceCloudHint, color = LinaMuted, fontSize = 12.sp)
+            }
+            Switch(
+                checked = state.voiceMode == ChatStore.VOICE_MODE_CLOUD,
+                onCheckedChange = { on ->
+                    onSetVoiceMode(
+                        if (on) ChatStore.VOICE_MODE_CLOUD else ChatStore.VOICE_MODE_PHONE
+                    )
+                }
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onSampleCloudVoice) {
+                Text(text = text.voiceSampleCloud, color = LinaPurple, fontSize = 14.sp)
+            }
+            if (state.ttsReady) {
+                TextButton(onClick = onSamplePhoneVoice) {
+                    Text(text = text.voiceSamplePhone, color = LinaInk, fontSize = 14.sp)
+                }
+            }
+        }
+
+        if (state.voices.isEmpty()) {
+            Text(
+                text = text.voiceNoEgyptianShort,
+                color = LinaMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        } else {
             Text(
                 text = text.voiceCurrent + ": " + (state.currentVoice ?: "-"),
-                color = LinaInk,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(top = 12.dp)
+                color = LinaMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 2.dp)
             )
-            if (state.voices.none { it.isEgyptian }) {
-                Text(
-                    text = text.voiceFormalOnly,
-                    color = LinaErrorInk,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-                Text(
-                    text = text.voiceHowToInstall,
-                    color = LinaMuted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
             TextButton(onClick = { showVoices = !showVoices }) {
                 Text(text = text.voicePick, color = LinaPurple, fontSize = 14.sp)
             }
@@ -139,7 +166,7 @@ fun SettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (voice.isEgyptian) voice.localeLabel + "  (" + voice.name + ")" else voice.localeLabel + "  (" + voice.name + ")",
+                                text = voice.localeLabel + "  (" + voice.name + ")",
                                 color = if (voice.name == state.currentVoice) LinaPurple else LinaInk,
                                 fontSize = 13.sp,
                                 fontWeight = if (voice.name == state.currentVoice) FontWeight.Bold else FontWeight.Normal
@@ -158,43 +185,6 @@ fun SettingsScreen(
                         }
                     }
                 }
-            }
-        } else if (!state.ttsReady) {
-            Text(
-                text = text.voiceNone,
-                color = LinaErrorInk,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(top = 10.dp)
-            )
-        }
-
-        if (!state.ttsReady) {
-            Text(
-                text = text.voiceNoTts,
-                color = LinaErrorInk,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(top = 10.dp)
-            )
-            TextButton(
-                onClick = {
-                    val candidates = listOf(
-                        "com.android.settings.TTS_SETTINGS",
-                        Settings.ACTION_VOICE_INPUT_SETTINGS,
-                        Settings.ACTION_SETTINGS
-                    )
-                    for (action in candidates) {
-                        try {
-                            context.startActivity(
-                                Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                            break
-                        } catch (e: Exception) {
-                            // try the next settings screen
-                        }
-                    }
-                }
-            ) {
-                Text(text = text.openTtsSettings, color = LinaPurple, fontSize = 14.sp)
             }
         }
 

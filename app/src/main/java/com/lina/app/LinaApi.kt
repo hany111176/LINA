@@ -13,7 +13,7 @@ sealed class ChatResult {
 
 enum class ErrorKind { NETWORK, SERVER, TIMEOUT, EMPTY }
 
-class LinaApi(private val baseUrl: String) {
+class LinaApi(private val baseUrl: String, private val appToken: String) {
 
     fun send(messages: List<ChatMessage>, language: String): ChatResult {
         var connection: HttpURLConnection? = null
@@ -25,6 +25,7 @@ class LinaApi(private val baseUrl: String) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "application/json")
+                if (appToken.isNotEmpty()) setRequestProperty("x-lina-key", appToken)
             }
             connection = conn
 

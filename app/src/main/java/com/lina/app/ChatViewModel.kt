@@ -23,6 +23,7 @@ data class ChatUiState(
     val ttsReady: Boolean = true,
     val notice: String? = null,
     val handsFree: Boolean = false,
+    val voiceMode: String = ChatStore.VOICE_MODE_CLOUD,
     val voices: List<VoiceOption> = emptyList(),
     val currentVoice: String? = null
 )
@@ -30,7 +31,8 @@ data class ChatUiState(
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private val store = ChatStore(application)
-    private val api = LinaApi(BuildConfig.LINA_API_URL)
+    private val api = LinaApi(BuildConfig.LINA_API_URL, BuildConfig.LINA_APP_TOKEN)
+    private val cloud = CloudVoice(application, BuildConfig.LINA_API_URL, BuildConfig.LINA_APP_TOKEN)
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val _state = MutableStateFlow(ChatUiState())
@@ -70,7 +72,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _state.value = ChatUiState(
             messages = messages,
             language = language,
-            handsFree = store.loadHandsFree()
+            handsFree = store.loadHandsFree(),
+            voiceMode = store.loadVoiceMode()
         )
         // Touch the engine once so it loads the installed voices and reports them.
         voice.setPreferredVoice(store.loadVoiceName())
@@ -119,11 +122,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             store.saveMessages(next)
 
             if (result is ChatResult.Success) {
-                if (_state.value.ttsReady) {
-                    voice.speak(result.reply)
-                } else {
-                    resumeListeningIfHandsFree()
-                }
+                speakReply(result.reply)
             }
         }
     }
@@ -162,6 +161,24 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         voice.sample(text.voiceSampleText)
     }
 
+    /** Hear the phone voice on its own, for a straight comparison with the cloud one. */
+    fun samplePhoneVoice() {
+        val text = uiText(_state.value.language)
+        voice.setLanguage(voiceTag(_state.value.language))
+        voice.sample(text.voiceSampleText)
+    }
+
+    /** Hear the cloud voice without moving the switch, so the two can be compared. */
+    fun sampleCloudVoice() {
+        speakCloud(uiText(_state.value.language).voiceSampleText)
+    }
+
+    fun setVoiceMode(mode: String) {
+        store.saveVoiceMode(mode)
+        _state.value = _state.value.copy(voiceMode = mode, notice = null)
+        if (mode == ChatStore.VOICE_MODE_PHONE) cloud.stop()
+    }
+
     fun startListening() {
         if (_state.value.sending) return
         voice.setLanguage(voiceTag(_state.value.language))
@@ -173,7 +190,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stopSpeaking() {
+        cloud.stop()
         voice.stopSpeaking()
+        _state.value = _state.value.copy(speaking = false)
     }
 
     fun reportVoiceError(kind: VoiceErrorKind) {
@@ -182,10 +201,68 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        cloud.release()
         if (voiceInitialised) voice.destroy()
     }
 
     private fun voiceTag(language: String): String = if (language == "en") "en-US" else "ar-EG"
+
+    /**
+     * The Egyptian voice comes from the Worker (Azure ar-EG neural). The phone voice is
+     * only a fallback, used when the call fails, with a short Arabic line saying so.
+     */
+    private fun speakReply(text: String) {
+        val snapshot = _state.value
+        if (snapshot.language == "ar" && snapshot.voiceMode == ChatStore.VOICE_MODE_CLOUD) {
+            speakCloud(text)
+        } else {
+            speakWithPhone(text)
+        }
+    }
+
+    private fun speakCloud(text: String) {
+        viewModelScope.launch {
+            val fetched = withContext(Dispatchers.IO) { cloud.fetch(text) }
+            when (fetched) {
+                is CloudSpeech.Ready -> cloud.play(
+                    file = fetched.file,
+                    onStart = { onMain { _state.value = _state.value.copy(speaking = true) } },
+                    onDone = {
+                        onMain {
+                            _state.value = _state.value.copy(speaking = false)
+                            resumeListeningIfHandsFree()
+                        }
+                    },
+                    onFailed = {
+                        onMain {
+                            _state.value = _state.value.copy(speaking = false)
+                            speakWithPhone(text)
+                        }
+                    }
+                )
+                is CloudSpeech.Failed -> {
+                    onMain {
+                        showCloudError(fetched.kind)
+                        speakWithPhone(text)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun speakWithPhone(text: String) {
+        if (_state.value.ttsReady) voice.speak(text) else resumeListeningIfHandsFree()
+    }
+
+    private fun showCloudError(kind: CloudError) {
+        val text = uiText(_state.value.language)
+        val message = when (kind) {
+            CloudError.NOT_CONFIGURED -> text.voiceCloudNotSetUp
+            CloudError.QUOTA -> text.voiceCloudQuota
+            else -> text.voiceCloudFailed
+        }
+        _state.value = _state.value.copy(notice = message)
+    }
 
     private fun onMain(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)

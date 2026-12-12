@@ -38,6 +38,7 @@ jobs:
           LINA_KEYSTORE_PASSWORD: ${{ secrets.LINA_KEYSTORE_PASSWORD }}
           LINA_KEY_ALIAS: ${{ secrets.LINA_KEY_ALIAS }}
           LINA_KEY_PASSWORD: ${{ secrets.LINA_KEY_PASSWORD }}
+          LINA_APP_TOKEN: ${{ secrets.LINA_APP_TOKEN }}
         run: ./gradlew assembleDebug --stacktrace --console=plain
 
       - name: Check the APK signature

@@ -55,6 +55,7 @@ class VoiceEngine(
     private var recognitionReady = false
     private var languageTag = "ar-EG"
     private var arabicVoices: List<VoiceOption> = emptyList()
+    private var egyptianVoices: List<VoiceOption> = emptyList()
     private var preferredVoiceName: String? = null
 
     init {
@@ -140,6 +141,10 @@ class VoiceEngine(
                     .thenBy { it.localeLabel }
                     .thenBy { it.name }
             )
+        // Only Egyptian voices are offered. A generic Arabic voice reads Egyptian words
+        // in Modern Standard and sounds like a call centre, so it is never shown as a
+        // choice. It stays as the fallback when the cloud voice cannot be reached.
+        egyptianVoices = arabicVoices.filter { it.isEgyptian }
     }
 
     private fun applyVoice() {
@@ -160,7 +165,7 @@ class VoiceEngine(
             }
             ttsVoiceReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
             notifyReady()
-            onVoicesChanged(arabicVoices, engine.voice?.name)
+            onVoicesChanged(emptyList(), engine.voice?.name)
             return
         }
 
@@ -169,9 +174,9 @@ class VoiceEngine(
         }
 
         val chosen = when {
-            preferredVoiceName != null -> arabicVoices.firstOrNull { it.name == preferredVoiceName }
-            else -> arabicVoices.firstOrNull { it.isEgyptian } ?: arabicVoices.firstOrNull()
-        }
+            preferredVoiceName != null -> egyptianVoices.firstOrNull { it.name == preferredVoiceName }
+            else -> null
+        } ?: egyptianVoices.firstOrNull() ?: arabicVoices.firstOrNull()
 
         if (chosen == null) {
             // No Arabic voice installed at all.
@@ -212,7 +217,7 @@ class VoiceEngine(
             }
         }
         notifyReady()
-        onVoicesChanged(arabicVoices, engine.voice?.name ?: chosen.name)
+        onVoicesChanged(egyptianVoices, engine.voice?.name ?: chosen.name)
     }
 
     private fun notifyReady() {

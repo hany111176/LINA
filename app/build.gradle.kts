@@ -4,6 +4,7 @@ plugins {
 }
 
 val stableKeystore: String? = System.getenv("LINA_KEYSTORE")
+val appToken: String = System.getenv("LINA_APP_TOKEN") ?: ""
 
 android {
     namespace = "com.lina.app"
@@ -13,10 +14,11 @@ android {
         applicationId = "com.lina.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.4.0"
+        versionCode = 6
+        versionName = "0.5.0"
 
         buildConfigField("String", "LINA_API_URL", "\"https://lina-api.hanyezzataziz.workers.dev\"")
+        buildConfigField("String", "LINA_APP_TOKEN", "\"$appToken\"")
     }
 
     signingConfigs {

@@ -52,6 +52,9 @@ private fun LinaApp(viewModel: ChatViewModel = viewModel()) {
                 onSetHandsFree = viewModel::setHandsFree,
                 onSelectVoice = viewModel::selectVoice,
                 onSampleVoice = viewModel::sampleVoice,
+                onSamplePhoneVoice = viewModel::samplePhoneVoice,
+                onSampleCloudVoice = viewModel::sampleCloudVoice,
+                onSetVoiceMode = viewModel::setVoiceMode,
                 onClearConversation = viewModel::clearConversation,
                 onBack = { showSettings = false }
             )
