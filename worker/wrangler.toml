@@ -1,0 +1,6 @@
+name = "lina-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+GEMINI_MODEL = "gemini-3.5-flash-lite"

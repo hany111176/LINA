@@ -1,0 +1,60 @@
+package com.lina.app
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class ChatMessage(
+    val id: Long,
+    val text: String,
+    val fromLina: Boolean,
+    val isError: Boolean = false
+)
+
+class ChatStore(context: Context) {
+
+    private val prefs = context.getSharedPreferences("lina", Context.MODE_PRIVATE)
+
+    fun loadMessages(): List<ChatMessage> {
+        val raw = prefs.getString(KEY_MESSAGES, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                ChatMessage(
+                    id = o.optLong("id"),
+                    text = o.optString("text"),
+                    fromLina = o.optBoolean("fromLina"),
+                    isError = o.optBoolean("isError")
+                )
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveMessages(messages: List<ChatMessage>) {
+        val arr = JSONArray()
+        messages.forEach { m ->
+            arr.put(
+                JSONObject()
+                    .put("id", m.id)
+                    .put("text", m.text)
+                    .put("fromLina", m.fromLina)
+                    .put("isError", m.isError)
+            )
+        }
+        prefs.edit().putString(KEY_MESSAGES, arr.toString()).apply()
+    }
+
+    fun loadLanguage(): String = prefs.getString(KEY_LANG, "ar") ?: "ar"
+
+    fun saveLanguage(language: String) {
+        prefs.edit().putString(KEY_LANG, language).apply()
+    }
+
+    private companion object {
+        const val KEY_MESSAGES = "messages"
+        const val KEY_LANG = "language"
+    }
+}
