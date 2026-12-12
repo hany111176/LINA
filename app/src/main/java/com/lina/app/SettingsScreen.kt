@@ -35,6 +35,8 @@ fun SettingsScreen(
     state: ChatUiState,
     onSetLanguage: (String) -> Unit,
     onSetHandsFree: (Boolean) -> Unit,
+    onSelectVoice: (String) -> Unit,
+    onSampleVoice: (String) -> Unit,
     onClearConversation: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -42,6 +44,7 @@ fun SettingsScreen(
     val text = uiText(language)
     val context = LocalContext.current
     var cleared by remember { mutableStateOf(false) }
+    var showVoices by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -100,6 +103,69 @@ fun SettingsScreen(
                 Text(text = text.handsFreeHint, color = LinaMuted, fontSize = 12.sp)
             }
             Switch(checked = state.handsFree, onCheckedChange = onSetHandsFree)
+        }
+
+        if (state.voices.isNotEmpty()) {
+            Text(
+                text = text.voiceCurrent + ": " + (state.currentVoice ?: "-"),
+                color = LinaInk,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 12.dp)
+            )
+            if (state.voices.none { it.isEgyptian }) {
+                Text(
+                    text = text.voiceFormalOnly,
+                    color = LinaErrorInk,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+                Text(
+                    text = text.voiceHowToInstall,
+                    color = LinaMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            TextButton(onClick = { showVoices = !showVoices }) {
+                Text(text = text.voicePick, color = LinaPurple, fontSize = 14.sp)
+            }
+            if (showVoices) {
+                state.voices.forEach { voice ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (voice.isEgyptian) voice.localeLabel + "  (" + voice.name + ")" else voice.localeLabel + "  (" + voice.name + ")",
+                                color = if (voice.name == state.currentVoice) LinaPurple else LinaInk,
+                                fontSize = 13.sp,
+                                fontWeight = if (voice.name == state.currentVoice) FontWeight.Bold else FontWeight.Normal
+                            )
+                            if (voice.needsNetwork) {
+                                Text(text = text.voiceNeedsNetwork, color = LinaMuted, fontSize = 11.sp)
+                            }
+                        }
+                        TextButton(onClick = { onSampleVoice(voice.name) }) {
+                            Text(text = text.voiceSample, color = LinaPurple, fontSize = 13.sp)
+                        }
+                        if (voice.name != state.currentVoice) {
+                            TextButton(onClick = { onSelectVoice(voice.name) }) {
+                                Text(text = text.voiceUse, color = LinaInk, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (!state.ttsReady) {
+            Text(
+                text = text.voiceNone,
+                color = LinaErrorInk,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 10.dp)
+            )
         }
 
         if (!state.ttsReady) {

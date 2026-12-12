@@ -22,7 +22,9 @@ data class ChatUiState(
     val recognitionReady: Boolean = true,
     val ttsReady: Boolean = true,
     val notice: String? = null,
-    val handsFree: Boolean = false
+    val handsFree: Boolean = false,
+    val voices: List<VoiceOption> = emptyList(),
+    val currentVoice: String? = null
 )
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
@@ -48,6 +50,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             onError = { kind -> onMain { showVoiceError(kind) } },
             onReady = { recognitionReady, ttsReady ->
                 onMain { _state.value = _state.value.copy(recognitionReady = recognitionReady, ttsReady = ttsReady) }
+            },
+            onVoicesChanged = { voices, current ->
+                onMain { _state.value = _state.value.copy(voices = voices, currentVoice = current) }
             }
         )
     }
@@ -67,6 +72,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             language = language,
             handsFree = store.loadHandsFree()
         )
+        // Touch the engine once so it loads the installed voices and reports them.
+        voice.setPreferredVoice(store.loadVoiceName())
+        voice.setLanguage(voiceTag(language))
     }
 
     fun onInputChange(value: String) {
@@ -139,6 +147,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val greeting = greetingMessage(_state.value.language)
         store.saveMessages(listOf(greeting))
         _state.value = _state.value.copy(messages = listOf(greeting), sending = false, notice = null)
+    }
+
+    fun selectVoice(name: String) {
+        store.saveVoiceName(name)
+        voice.setPreferredVoice(name)
+        _state.value = _state.value.copy(notice = null)
+    }
+
+    fun sampleVoice(name: String) {
+        val text = uiText(_state.value.language)
+        selectVoice(name)
+        voice.setLanguage(voiceTag(_state.value.language))
+        voice.sample(text.voiceSampleText)
     }
 
     fun startListening() {

@@ -8,6 +8,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import java.util.Locale
 
 enum class VoiceErrorKind {
@@ -23,9 +24,17 @@ enum class VoiceErrorKind {
     UNKNOWN
 }
 
+data class VoiceOption(
+    val name: String,
+    val localeLabel: String,
+    val isEgyptian: Boolean,
+    val needsNetwork: Boolean
+)
+
 /**
  * Wraps the phone's own speech recognition and text to speech.
- * Nothing leaves the device except the audio the phone's recogniser already sends.
+ * The Arabic voice is chosen from the voices actually installed on the device,
+ * preferring an Egyptian (ar-EG) one, and the choice is remembered by the caller.
  */
 class VoiceEngine(
     private val context: Context,
@@ -35,7 +44,8 @@ class VoiceEngine(
     private val onSpeakingChanged: (Boolean) -> Unit,
     private val onSpokenFinished: () -> Unit,
     private val onError: (VoiceErrorKind) -> Unit,
-    private val onReady: (recognitionReady: Boolean, ttsVoiceReady: Boolean) -> Unit
+    private val onReady: (recognitionReady: Boolean, ttsVoiceReady: Boolean) -> Unit,
+    private val onVoicesChanged: (voices: List<VoiceOption>, currentVoice: String?) -> Unit
 ) {
 
     private var recognizer: SpeechRecognizer? = null
@@ -44,6 +54,8 @@ class VoiceEngine(
     private var ttsVoiceReady = false
     private var recognitionReady = false
     private var languageTag = "ar-EG"
+    private var arabicVoices: List<VoiceOption> = emptyList()
+    private var preferredVoiceName: String? = null
 
     init {
         recognitionReady = try {
@@ -57,13 +69,22 @@ class VoiceEngine(
             tts = null
             ttsInitialised = true
             notifyReady()
+            onVoicesChanged(emptyList(), null)
         }
     }
 
     fun setLanguage(tag: String) {
-        if (tag == languageTag) return
         languageTag = tag
-        if (ttsInitialised) applyTtsLanguage()
+        if (ttsInitialised) applyVoice()
+    }
+
+    fun setPreferredVoice(name: String?) {
+        preferredVoiceName = name
+        if (ttsInitialised) applyVoice()
+    }
+
+    fun sample(text: String) {
+        speak(text)
     }
 
     private fun handleTtsInit(status: Int) {
@@ -71,6 +92,7 @@ class VoiceEngine(
         if (status != TextToSpeech.SUCCESS) {
             ttsVoiceReady = false
             notifyReady()
+            onVoicesChanged(emptyList(), null)
             return
         }
         val engine = tts
@@ -92,31 +114,105 @@ class VoiceEngine(
                 }
             })
         }
-        applyTtsLanguage()
+        loadVoices()
+        applyVoice()
     }
 
-    private fun applyTtsLanguage() {
+    private fun loadVoices() {
+        val engine = tts ?: return
+        val voices: Set<Voice> = try {
+            engine.voices ?: emptySet()
+        } catch (e: Exception) {
+            emptySet()
+        }
+        arabicVoices = voices
+            .filter { it.locale.language == "ar" }
+            .map { voice ->
+                VoiceOption(
+                    name = voice.name,
+                    localeLabel = voice.locale.toString(),
+                    isEgyptian = voice.locale.country.equals("EG", ignoreCase = true),
+                    needsNetwork = voice.isNetworkConnectionRequired
+                )
+            }
+            .sortedWith(
+                compareByDescending<VoiceOption> { it.isEgyptian }
+                    .thenBy { it.localeLabel }
+                    .thenBy { it.name }
+            )
+    }
+
+    private fun applyVoice() {
         val engine = tts
         if (engine == null) {
             ttsVoiceReady = false
             notifyReady()
+            onVoicesChanged(emptyList(), null)
             return
         }
-        val result = try {
-            engine.setLanguage(Locale.forLanguageTag(languageTag))
+
+        if (!languageTag.startsWith("ar")) {
+            // English mode: no Arabic voice picking, just use the phone's English voice.
+            val result = try {
+                engine.setLanguage(Locale.forLanguageTag(languageTag))
+            } catch (e: Exception) {
+                TextToSpeech.LANG_NOT_SUPPORTED
+            }
+            ttsVoiceReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
+            notifyReady()
+            onVoicesChanged(arabicVoices, engine.voice?.name)
+            return
+        }
+
+        if (arabicVoices.isEmpty()) {
+            loadVoices()
+        }
+
+        val chosen = when {
+            preferredVoiceName != null -> arabicVoices.firstOrNull { it.name == preferredVoiceName }
+            else -> arabicVoices.firstOrNull { it.isEgyptian } ?: arabicVoices.firstOrNull()
+        }
+
+        if (chosen == null) {
+            // No Arabic voice installed at all.
+            ttsVoiceReady = false
+            notifyReady()
+            onVoicesChanged(emptyList(), null)
+            return
+        }
+
+        val locale = try {
+            Locale.forLanguageTag(chosen.localeLabel.replace('_', '-'))
+        } catch (e: Exception) {
+            Locale("ar", "EG")
+        }
+
+        val languageResult = try {
+            engine.setLanguage(locale)
         } catch (e: Exception) {
             TextToSpeech.LANG_NOT_SUPPORTED
         }
-        ttsVoiceReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
+
+        try {
+            val voice = engine.voices?.firstOrNull { it.name == chosen.name }
+            if (voice != null) engine.voice = voice
+        } catch (e: Exception) {
+            // keep the engine's own choice
+        }
+
+        ttsVoiceReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
+            languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+
         if (ttsVoiceReady) {
             try {
                 engine.setSpeechRate(1.0f)
                 engine.setPitch(1.0f)
             } catch (e: Exception) {
-                // rate and pitch are cosmetic; ignore
+                // cosmetic only
             }
         }
         notifyReady()
+        onVoicesChanged(arabicVoices, engine.voice?.name ?: chosen.name)
     }
 
     private fun notifyReady() {

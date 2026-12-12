@@ -55,6 +55,12 @@ class ChatStore(context: Context) {
 
     fun loadHandsFree(): Boolean = prefs.getBoolean(KEY_HANDS_FREE, false)
 
+    fun loadVoiceName(): String? = prefs.getString(KEY_VOICE, null)
+
+    fun saveVoiceName(name: String?) {
+        prefs.edit().putString(KEY_VOICE, name).apply()
+    }
+
     fun saveHandsFree(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_HANDS_FREE, enabled).apply()
     }
@@ -63,5 +69,6 @@ class ChatStore(context: Context) {
         const val KEY_MESSAGES = "messages"
         const val KEY_LANG = "language"
         const val KEY_HANDS_FREE = "hands_free"
+        const val KEY_VOICE = "tts_voice"
     }
 }

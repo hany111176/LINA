@@ -39,7 +39,16 @@ data class UiText(
     val voiceUnknown: String,
     val voiceNoTts: String,
     val openTtsSettings: String,
-    val dismiss: String
+    val dismiss: String,
+    val voiceCurrent: String,
+    val voicePick: String,
+    val voiceSample: String,
+    val voiceSampleText: String,
+    val voiceFormalOnly: String,
+    val voiceHowToInstall: String,
+    val voiceNeedsNetwork: String,
+    val voiceNone: String,
+    val voiceUse: String
 )
 
 fun uiText(language: String): UiText = if (language == "en") {
@@ -63,7 +72,7 @@ fun uiText(language: String): UiText = if (language == "en") {
         errorServer = "The server isn't answering properly. Try again in a moment.",
         errorTimeout = "The answer took too long. Try again.",
         errorEmpty = "I didn't get an answer that time. Try again.",
-        about = "LINA 0.3.0 - conversation with Gemini through a private server, plus the phone's own speech recognition and voice. No API key is stored in the app.",
+        about = "LINA 0.4.0 - conversation with Gemini through a private server, plus the phone's own speech recognition and voice. No API key is stored in the app.",
         voiceStart = "Voice",
         voiceStop = "Stop",
         voiceListening = "Listening",
@@ -82,7 +91,16 @@ fun uiText(language: String): UiText = if (language == "en") {
         voiceUnknown = "Something went wrong with the voice. Try again, or type instead.",
         voiceNoTts = "No Arabic voice is installed on this phone, so she can't speak yet. Typing and reading still work.",
         openTtsSettings = "Open voice settings",
-        dismiss = "Dismiss"
+        dismiss = "Dismiss",
+        voiceCurrent = "Voice in use",
+        voicePick = "Change voice",
+        voiceSample = "Hear",
+        voiceSampleText = "Hi Hany, I'm LINA. How are you today?",
+        voiceFormalOnly = "This phone has no Egyptian Arabic voice. The only Arabic voice installed sounds formal.",
+        voiceHowToInstall = "To install the Egyptian voice: phone Settings > System > Languages > Text-to-speech output > Install voice data > Arabic (Egypt).",
+        voiceNeedsNetwork = "needs internet",
+        voiceNone = "No Arabic voice is installed on this phone.",
+        voiceUse = "Use"
     )
 } else {
     UiText(
@@ -124,6 +142,15 @@ fun uiText(language: String): UiText = if (language == "en") {
         voiceUnknown = "حصلت مشكلة في الصوت، جرب تاني أو اكتب.",
         voiceNoTts = "مفيش صوت عربي متسطب على الموبايل، فهي مش هتقدر تتكلم دلوقتي. الكتابة والقراية شغالين.",
         openTtsSettings = "افتح إعدادات الصوت",
-        dismiss = "تمام"
+        dismiss = "تمام",
+        voiceCurrent = "الصوت اللي شغال",
+        voicePick = "غيّر الصوت",
+        voiceSample = "اسمع",
+        voiceSampleText = "أهلاً يا هاني، أنا لينا. إزيك النهاردة؟",
+        voiceFormalOnly = "مفيش صوت مصري (ar-EG) على الموبايل. اللي متاح عربي فصيح، فالكلام هيبان رسمي.",
+        voiceHowToInstall = "تنزيل الصوت المصري: إعدادات الموبايل > النظام > اللغات > تحويل النص لكلام > تثبيت بيانات الصوت > العربية (مصر).",
+        voiceNeedsNetwork = "بيحتاج إنترنت",
+        voiceNone = "مفيش أي صوت عربي متسطب على الموبايل.",
+        voiceUse = "استخدم"
     )
 }
