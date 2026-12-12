@@ -47,8 +47,9 @@ private fun LinaApp(viewModel: ChatViewModel = viewModel()) {
     ) {
         if (showSettings) {
             SettingsScreen(
-                language = state.language,
+                state = state,
                 onSetLanguage = viewModel::setLanguage,
+                onSetHandsFree = viewModel::setHandsFree,
                 onClearConversation = viewModel::clearConversation,
                 onBack = { showSettings = false }
             )
@@ -57,7 +58,12 @@ private fun LinaApp(viewModel: ChatViewModel = viewModel()) {
                 state = state,
                 onInputChange = viewModel::onInputChange,
                 onSend = viewModel::send,
-                onOpenSettings = { showSettings = true }
+                onOpenSettings = { showSettings = true },
+                onStartListening = viewModel::startListening,
+                onStopListening = viewModel::stopListening,
+                onStopSpeaking = viewModel::stopSpeaking,
+                onDismissNotice = viewModel::dismissNotice,
+                onVoicePermissionMissing = { viewModel.reportVoiceError(VoiceErrorKind.PERMISSION) }
             )
         }
     }

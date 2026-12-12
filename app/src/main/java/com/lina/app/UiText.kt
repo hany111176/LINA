@@ -20,7 +20,26 @@ data class UiText(
     val errorServer: String,
     val errorTimeout: String,
     val errorEmpty: String,
-    val about: String
+    val about: String,
+    val voiceStart: String,
+    val voiceStop: String,
+    val voiceListening: String,
+    val speakingLabel: String,
+    val stopSpeaking: String,
+    val voiceTitle: String,
+    val handsFreeTitle: String,
+    val handsFreeHint: String,
+    val voiceNoRecognizer: String,
+    val voicePermission: String,
+    val voiceNoMatch: String,
+    val voiceTimeout: String,
+    val voiceNetwork: String,
+    val voiceBusy: String,
+    val voiceAudio: String,
+    val voiceUnknown: String,
+    val voiceNoTts: String,
+    val openTtsSettings: String,
+    val dismiss: String
 )
 
 fun uiText(language: String): UiText = if (language == "en") {
@@ -44,7 +63,26 @@ fun uiText(language: String): UiText = if (language == "en") {
         errorServer = "The server isn't answering properly. Try again in a moment.",
         errorTimeout = "The answer took too long. Try again.",
         errorEmpty = "I didn't get an answer that time. Try again.",
-        about = "LINA 0.2.0 - conversation with Gemini through a private server. No API key is stored in the app."
+        about = "LINA 0.3.0 - conversation with Gemini through a private server, plus the phone's own speech recognition and voice. No API key is stored in the app.",
+        voiceStart = "Voice",
+        voiceStop = "Stop",
+        voiceListening = "Listening",
+        speakingLabel = "LINA is speaking",
+        stopSpeaking = "Stop talking",
+        voiceTitle = "Voice",
+        handsFreeTitle = "Hands free",
+        handsFreeHint = "After she finishes speaking, she starts listening again on her own.",
+        voiceNoRecognizer = "Speech recognition isn't available on this phone. Typing still works.",
+        voicePermission = "LINA needs the microphone permission to hear you. You can grant it in phone settings.",
+        voiceNoMatch = "I didn't catch that. Try again.",
+        voiceTimeout = "No speech came through. Try again.",
+        voiceNetwork = "Speech recognition needs a connection right now. Try again.",
+        voiceBusy = "The microphone is busy. Try again in a moment.",
+        voiceAudio = "There's a problem with the microphone.",
+        voiceUnknown = "Something went wrong with the voice. Try again, or type instead.",
+        voiceNoTts = "No Arabic voice is installed on this phone, so she can't speak yet. Typing and reading still work.",
+        openTtsSettings = "Open voice settings",
+        dismiss = "Dismiss"
     )
 } else {
     UiText(
@@ -54,7 +92,7 @@ fun uiText(language: String): UiText = if (language == "en") {
         send = "إرسال",
         settings = "إعدادات",
         thinking = "لينا بتكتب",
-        greeting = "أهلاً يا هاني، أنا لينا. مساعدتك الشخصية. اكتب أي حاجة وأنا هرد عليك.",
+        greeting = "أهلاً يا هاني، أنا لينا. مساعدتك الشخصية. اكتب أي حاجة أو دوس على صوت وأنا هرد عليك.",
         back = "رجوع",
         languageTitle = "اللغة",
         languageHint = "اللغة اللي لينا بترد بيها.",
@@ -67,6 +105,25 @@ fun uiText(language: String): UiText = if (language == "en") {
         errorServer = "السيرفر مش بيرد صح. جرب تاني بعد لحظة.",
         errorTimeout = "الرد اتأخر أوي. جرب تاني.",
         errorEmpty = "ماجاليش رد المرة دي. جرب تاني.",
-        about = "لينا 0.2.0 - محادثة مع Gemini عن طريق سيرفر خاص. مفيش أي مفتاح API متخزن في التطبيق."
+        about = "لينا 0.3.0 - محادثة مع Gemini عن طريق سيرفر خاص، ومعه التعرف على الكلام وصوت الموبايل. مفيش أي مفتاح API متخزن في التطبيق.",
+        voiceStart = "صوت",
+        voiceStop = "وقف",
+        voiceListening = "بسمعك",
+        speakingLabel = "لينا بتتكلم",
+        stopSpeaking = "وقف الكلام",
+        voiceTitle = "الصوت",
+        handsFreeTitle = "من غير إيدين",
+        handsFreeHint = "بعد ما تخلص كلام، تسمعك تاني لوحدها.",
+        voiceNoRecognizer = "التعرف على الكلام مش متاح على الموبايل ده. الكتابة شغالة عادي.",
+        voicePermission = "لينا محتاجة إذن الميكروفون عشان تسمعك. تقدر تديه من إعدادات الموبايل.",
+        voiceNoMatch = "مسمعتش حاجة واضحة، جرب تاني.",
+        voiceTimeout = "مفيش كلام وصل، جرب تاني.",
+        voiceNetwork = "التعرف على الكلام محتاج إنترنت دلوقتي، جرب تاني.",
+        voiceBusy = "المايك مشغول، جرب بعد لحظة.",
+        voiceAudio = "في مشكلة في المايك.",
+        voiceUnknown = "حصلت مشكلة في الصوت، جرب تاني أو اكتب.",
+        voiceNoTts = "مفيش صوت عربي متسطب على الموبايل، فهي مش هتقدر تتكلم دلوقتي. الكتابة والقراية شغالين.",
+        openTtsSettings = "افتح إعدادات الصوت",
+        dismiss = "تمام"
     )
 }

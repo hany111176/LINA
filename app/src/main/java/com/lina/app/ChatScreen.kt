@@ -1,5 +1,9 @@
 package com.lina.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,9 +31,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 
 val LinaPurple = Color(0xFF6C4CE0)
 val LinaInk = Color(0xFF221B3A)
@@ -36,19 +43,44 @@ val LinaMuted = Color(0xFF7A7390)
 val LinaCanvas = Color(0xFFF6F4FB)
 val LinaErrorBg = Color(0xFFFDECEC)
 val LinaErrorInk = Color(0xFFB3261E)
+val LinaVoiceRed = Color(0xFFD93B3B)
 
 @Composable
 fun ChatScreen(
     state: ChatUiState,
     onInputChange: (String) -> Unit,
     onSend: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onStartListening: () -> Unit,
+    onStopListening: () -> Unit,
+    onStopSpeaking: () -> Unit,
+    onDismissNotice: () -> Unit,
+    onVoicePermissionMissing: () -> Unit
 ) {
     val text = uiText(state.language)
     val listState = rememberLazyListState()
+    val context = LocalContext.current
 
-    LaunchedEffect(state.messages.size, state.sending) {
-        val count = state.messages.size + if (state.sending) 1 else 0
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) onStartListening() else onVoicePermissionMissing()
+    }
+
+    val onMicClick: () -> Unit = {
+        if (state.listening) {
+            onStopListening()
+        } else {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) onStartListening() else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    LaunchedEffect(state.messages.size, state.sending, state.listening) {
+        val count = state.messages.size + if (state.sending || state.listening) 1 else 0
         if (count > 0) listState.animateScrollToItem(count - 1)
     }
 
@@ -59,6 +91,10 @@ fun ChatScreen(
             .imePadding()
     ) {
         Header(text = text, onOpenSettings = onOpenSettings)
+
+        state.notice?.let { notice ->
+            NoticeBar(message = notice, dismissLabel = text.dismiss, onDismiss = onDismissNotice)
+        }
 
         LazyColumn(
             state = listState,
@@ -72,17 +108,26 @@ fun ChatScreen(
                 MessageBubble(message)
             }
             if (state.sending) {
-                item { ThinkingBubble(text.thinking) }
+                item { StatusBubble(text.thinking + "…") }
+            } else if (state.listening) {
+                item { StatusBubble(text.voiceListening + "…") }
             }
+        }
+
+        if (state.speaking) {
+            SpeakingBar(label = text.speakingLabel, stopLabel = text.stopSpeaking, onStop = onStopSpeaking)
         }
 
         InputBar(
             value = state.input,
             placeholder = text.placeholder,
             sendLabel = text.send,
+            voiceLabel = if (state.listening) text.voiceStop else text.voiceStart,
+            listening = state.listening,
             enabled = !state.sending,
             onValueChange = onInputChange,
-            onSend = onSend
+            onSend = onSend,
+            onMicClick = onMicClick
         )
     }
 }
@@ -119,6 +164,43 @@ private fun Header(text: UiText, onOpenSettings: () -> Unit) {
         }
         TextButton(onClick = onOpenSettings) {
             Text(text = text.settings, color = LinaPurple, fontSize = 14.sp)
+        }
+    }
+}
+
+@Composable
+private fun NoticeBar(message: String, dismissLabel: String, onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(LinaErrorBg)
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = message,
+            color = LinaErrorInk,
+            fontSize = 13.sp,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onDismiss) {
+            Text(text = dismissLabel, color = LinaErrorInk, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun SpeakingBar(label: String, stopLabel: String, onStop: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White)
+            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label + "…", color = LinaMuted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = onStop) {
+            Text(text = stopLabel, color = LinaVoiceRed, fontSize = 13.sp)
         }
     }
 }
@@ -162,7 +244,7 @@ private fun MessageBubble(message: ChatMessage) {
 }
 
 @Composable
-private fun ThinkingBubble(label: String) {
+private fun StatusBubble(label: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
         Surface(
             color = Color.White,
@@ -170,7 +252,7 @@ private fun ThinkingBubble(label: String) {
             shadowElevation = 1.dp
         ) {
             Text(
-                text = label + "…",
+                text = label,
                 color = LinaMuted,
                 fontSize = 15.sp,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
@@ -184,9 +266,12 @@ private fun InputBar(
     value: String,
     placeholder: String,
     sendLabel: String,
+    voiceLabel: String,
+    listening: Boolean,
     enabled: Boolean,
     onValueChange: (String) -> Unit,
-    onSend: () -> Unit
+    onSend: () -> Unit,
+    onMicClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -196,6 +281,18 @@ private fun InputBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        Button(
+            onClick = onMicClick,
+            shape = RoundedCornerShape(24.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (listening) LinaVoiceRed else LinaCanvas,
+                contentColor = if (listening) Color.White else LinaPurple
+            ),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.size(width = 78.dp, height = 52.dp)
+        ) {
+            Text(text = voiceLabel, fontSize = 14.sp)
+        }
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
@@ -209,9 +306,9 @@ private fun InputBar(
             onClick = onSend,
             enabled = enabled && value.isNotBlank(),
             shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.size(width = 96.dp, height = 52.dp)
+            modifier = Modifier.size(width = 84.dp, height = 52.dp)
         ) {
-            Text(text = sendLabel)
+            Text(text = sendLabel, fontSize = 14.sp)
         }
     }
 }

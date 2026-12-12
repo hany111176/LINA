@@ -53,8 +53,15 @@ class ChatStore(context: Context) {
         prefs.edit().putString(KEY_LANG, language).apply()
     }
 
+    fun loadHandsFree(): Boolean = prefs.getBoolean(KEY_HANDS_FREE, false)
+
+    fun saveHandsFree(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_HANDS_FREE, enabled).apply()
+    }
+
     private companion object {
         const val KEY_MESSAGES = "messages"
         const val KEY_LANG = "language"
+        const val KEY_HANDS_FREE = "hands_free"
     }
 }

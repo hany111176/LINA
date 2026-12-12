@@ -1,5 +1,7 @@
 package com.lina.app
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,9 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,32 +22,35 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
 fun SettingsScreen(
-    language: String,
+    state: ChatUiState,
     onSetLanguage: (String) -> Unit,
+    onSetHandsFree: (Boolean) -> Unit,
     onClearConversation: () -> Unit,
     onBack: () -> Unit
 ) {
+    val language = state.language
     val text = uiText(language)
+    val context = LocalContext.current
     var cleared by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(LinaCanvas)
+            .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Start
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
             TextButton(onClick = onBack) {
                 Text(text = text.back, color = LinaPurple, fontSize = 15.sp)
             }
@@ -70,15 +78,66 @@ fun SettingsScreen(
             modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LanguageButton(
-                label = text.arabic,
-                selected = language == "ar",
-                onClick = { onSetLanguage("ar") }
+            ChoiceButton(label = text.arabic, selected = language == "ar") { onSetLanguage("ar") }
+            ChoiceButton(label = text.english, selected = language == "en") { onSetLanguage("en") }
+        }
+
+        Text(
+            text = text.voiceTitle,
+            color = LinaInk,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 28.dp)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = text.handsFreeTitle, color = LinaInk, fontSize = 15.sp)
+                Text(text = text.handsFreeHint, color = LinaMuted, fontSize = 12.sp)
+            }
+            Switch(checked = state.handsFree, onCheckedChange = onSetHandsFree)
+        }
+
+        if (!state.ttsReady) {
+            Text(
+                text = text.voiceNoTts,
+                color = LinaErrorInk,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 10.dp)
             )
-            LanguageButton(
-                label = text.english,
-                selected = language == "en",
-                onClick = { onSetLanguage("en") }
+            TextButton(
+                onClick = {
+                    val candidates = listOf(
+                        "com.android.settings.TTS_SETTINGS",
+                        Settings.ACTION_VOICE_INPUT_SETTINGS,
+                        Settings.ACTION_SETTINGS
+                    )
+                    for (action in candidates) {
+                        try {
+                            context.startActivity(
+                                Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            break
+                        } catch (e: Exception) {
+                            // try the next settings screen
+                        }
+                    }
+                }
+            ) {
+                Text(text = text.openTtsSettings, color = LinaPurple, fontSize = 14.sp)
+            }
+        }
+
+        if (!state.recognitionReady) {
+            Text(
+                text = text.voiceNoRecognizer,
+                color = LinaErrorInk,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 10.dp)
             )
         }
 
@@ -90,7 +149,7 @@ fun SettingsScreen(
             modifier = Modifier.padding(top = 28.dp)
         )
         Text(
-            text = text.memoryCleared.takeIf { cleared } ?: "",
+            text = if (cleared) text.memoryCleared else "",
             color = LinaMuted,
             fontSize = 13.sp,
             modifier = Modifier.padding(top = 4.dp)
@@ -111,13 +170,13 @@ fun SettingsScreen(
             text = text.about,
             color = LinaMuted,
             fontSize = 12.sp,
-            modifier = Modifier.padding(top = 32.dp)
+            modifier = Modifier.padding(top = 32.dp, bottom = 24.dp)
         )
     }
 }
 
 @Composable
-private fun LanguageButton(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun ChoiceButton(label: String, selected: Boolean, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),

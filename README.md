@@ -4,17 +4,22 @@ LINA is an Arabic-first AI assistant for Android: Egyptian Arabic conversation, 
 
 This repository holds the Android app (Kotlin + Jetpack Compose), the Cloudflare Worker that relays chat to Google Gemini, and the GitHub Actions workflow that builds the APK in the cloud.
 
-## Status: milestone 2
+## Status: milestone 3
 
 What works today:
 
 - Native Android app in Kotlin with Jetpack Compose, right to left Arabic interface.
 - Real conversation: your message goes to the Worker, Gemini answers in warm Egyptian Arabic, and the reply appears in the chat.
+- Voice in: tap صوت, speak, and your words are recognised on the phone and sent.
+- Voice out: LINA reads her answer out loud with the phone's own Arabic voice, with a stop control while she talks.
+- Hands free mode in settings: after she finishes speaking she starts listening again on her own.
 - Conversation history saved on the phone, so it survives closing the app.
-- Settings screen: language for LINA's answers (Arabic or English) and a button that clears the conversation.
-- If the Worker cannot be reached, the app shows a short Arabic error instead of hanging.
+- Settings screen: language for LINA's answers (Arabic or English), hands free, and a button that clears the conversation.
+- Every failure has an Arabic message instead of a hang: no network, no microphone permission, no speech recogniser on the phone, no Arabic voice installed.
 
-Not yet: voice input and output, the 3D avatar, long term memory beyond the conversation, and anything that needs a paid tier.
+Not yet: the animated character, long term memory beyond the conversation, and anything that needs a paid tier.
+
+Voice uses only what the phone already has: Android speech recognition and Android text to speech with an ar-EG voice. No audio leaves the phone except the audio the phone's own recogniser already sends to its speech service.
 
 ## How it fits together
 
