@@ -108,25 +108,39 @@ fun SettingsScreen(
             Switch(checked = state.handsFree, onCheckedChange = onSetHandsFree)
         }
 
+        Text(
+            text = if (language == "ar") "طريقة تشغيل الصوت" else "Voice mode",
+            color = LinaInk,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 14.dp, bottom = 8.dp)
+        )
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = text.voiceCloudTitle, color = LinaInk, fontSize = 15.sp)
-                Text(text = text.voiceCloudHint, color = LinaMuted, fontSize = 12.sp)
-            }
-            Switch(
-                checked = state.voiceMode == ChatStore.VOICE_MODE_CLOUD,
-                onCheckedChange = { on ->
-                    onSetVoiceMode(
-                        if (on) ChatStore.VOICE_MODE_CLOUD else ChatStore.VOICE_MODE_PHONE
-                    )
-                }
-            )
+            ChoiceButton(
+                label = if (language == "ar") "تلقائي" else "Automatic",
+                selected = state.voiceMode == ChatStore.VOICE_MODE_AUTO
+            ) { onSetVoiceMode(ChatStore.VOICE_MODE_AUTO) }
+            ChoiceButton(
+                label = if (language == "ar") "Gemini" else "Gemini",
+                selected = state.voiceMode == ChatStore.VOICE_MODE_CLOUD
+            ) { onSetVoiceMode(ChatStore.VOICE_MODE_CLOUD) }
+            ChoiceButton(
+                label = if (language == "ar") "أندرويد" else "Android",
+                selected = state.voiceMode == ChatStore.VOICE_MODE_PHONE
+            ) { onSetVoiceMode(ChatStore.VOICE_MODE_PHONE) }
         }
+        Text(
+            text = if (language == "ar")
+                "التلقائي يستخدم صوت Gemini عند توفر الإنترنت، ويرجع لصوت أندرويد عند عدم الاتصال أو تعذر الخدمة."
+            else
+                "Automatic uses Gemini when online and falls back to Android when offline or unavailable.",
+            color = LinaMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+        )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onSampleCloudVoice) {
@@ -138,13 +152,6 @@ fun SettingsScreen(
                 }
             }
         }
-
-        Text(
-            text = text.voiceCloudStatus + ": " + (state.cloudStatus ?: "-"),
-            color = if (state.cloudStatus == text.voiceCloudOk) LinaMuted else LinaErrorInk,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(top = 4.dp)
-        )
 
         if (state.voices.isEmpty()) {
             Text(

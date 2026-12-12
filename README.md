@@ -4,22 +4,29 @@ LINA is an Arabic-first AI assistant for Android: Egyptian Arabic conversation, 
 
 This repository holds the Android app (Kotlin + Jetpack Compose), the Cloudflare Worker that relays chat to Google Gemini, and the GitHub Actions workflow that builds the APK in the cloud.
 
-## Status: milestone 3
+## Status: milestone 4 — voice modes (0.6.0)
 
-What works today:
+What works in this source version:
 
-- Native Android app in Kotlin with Jetpack Compose, right to left Arabic interface.
-- Real conversation: your message goes to the Worker, Gemini answers in warm Egyptian Arabic, and the reply appears in the chat.
-- Voice in: tap صوت, speak, and your words are recognised on the phone and sent.
-- Voice out: LINA reads her answer out loud with the phone's own Arabic voice, with a stop control while she talks.
-- Hands free mode in settings: after she finishes speaking she starts listening again on her own.
-- Conversation history saved on the phone, so it survives closing the app.
-- Settings screen: language for LINA's answers (Arabic or English), hands free, and a button that clears the conversation.
-- Every failure has an Arabic message instead of a hang: no network, no microphone permission, no speech recogniser on the phone, no Arabic voice installed.
+- Android app in Kotlin + Jetpack Compose with Arabic-first right-to-left interface.
+- Chat requests are relayed through the Cloudflare Worker to Gemini; the API key remains on the Worker.
+- Speech input uses Android SpeechRecognizer.
+- Speech output supports Gemini TTS from the Worker and Android TextToSpeech.
+- Voice settings provide three modes: Automatic, Gemini, and Android.
+- Automatic mode checks for a validated internet connection before using Gemini TTS, and falls back to Android TTS if offline or if cloud TTS fails.
+- Gemini audio is cached on-device; the Worker also caches generated audio when its runtime cache is available.
+- Hands-free mode resumes listening after LINA finishes speaking.
+- Conversation history and voice preferences are stored locally.
 
-Not yet: the animated character, long term memory beyond the conversation, and anything that needs a paid tier.
+The animated character and long-term personal memory are not implemented in this Android source snapshot yet. The app currently uses a chat interface, not a full animated 3D avatar.
 
-Voice uses only what the phone already has: Android speech recognition and Android text to speech with an ar-EG voice. No audio leaves the phone except the audio the phone's own recogniser already sends to its speech service.
+### Voice architecture
+
+- **Automatic:** Gemini TTS when the device has validated internet; Android TTS otherwise. If the Gemini request or playback fails, Android TTS is used as a fallback.
+- **Gemini:** prefers the cloud-generated voice and falls back to Android TTS if the cloud service fails.
+- **Android:** uses the device's installed text-to-speech voice only.
+
+For Arabic, the Worker is configured to generate Egyptian-style speech using Gemini TTS. The actual voice availability depends on the Worker secret/configuration and the Gemini model/voice selected there. Android fallback quality depends on the voices installed on the device.
 
 ## How it fits together
 
@@ -28,7 +35,7 @@ Android app  --HTTPS-->  Cloudflare Worker (lina-api)  --HTTPS-->  Google Gemini
 ```
 
 - The Gemini API key exists only as the Worker secret `GEMINI_API_KEY`. It is never in this repository, never in the APK, and never in the app's code.
-- The Worker lives in `worker/`, is deployed at https://lina-api.hanyezzataziz.workers.dev, and only exposes `POST /chat` plus a health check on `GET /`.
+- The Worker lives in `worker/`, is deployed at https://lina-api.hanyezzataziz.workers.dev, and exposes `POST /chat`, `POST /tts`, and a health check on `GET /`.
 - The app's server address is the `LINA_API_URL` build config field in `app/build.gradle.kts`.
 
 ## Download the app

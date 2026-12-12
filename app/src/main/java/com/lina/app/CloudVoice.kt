@@ -23,8 +23,8 @@ sealed class CloudSpeech {
 }
 
 /**
- * The Egyptian voice from the cloud: the Worker turns text into mp3 with Azure's
- * ar-EG neural voice and this class plays it. Short phrases are cached on the phone
+ * The Egyptian voice from the cloud: the Worker turns text into WAV audio with Gemini TTS
+ * and this class plays it. Short phrases are cached on the phone
  * so the same reply is never fetched (or paid for) twice.
  */
 class CloudVoice(private val context: Context, private val baseUrl: String, private val appToken: String) {
@@ -52,7 +52,7 @@ class CloudVoice(private val context: Context, private val baseUrl: String, priv
                 readTimeout = 20000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                setRequestProperty("Accept", "audio/mpeg")
+                setRequestProperty("Accept", "audio/wav")
                 if (appToken.isNotEmpty()) setRequestProperty("x-lina-key", appToken)
             }
             connection = conn
@@ -71,8 +71,6 @@ class CloudVoice(private val context: Context, private val baseUrl: String, priv
                 return CloudSpeech.Failed(CloudError.SERVER, code)
             }
 
-            // A 200 that is not audio (an error page, a captive portal, a proxy) must not
-            // be handed to the player, or the failure looks like a silent one.
             val contentType = conn.contentType ?: ""
             if (!contentType.startsWith("audio", ignoreCase = true)) {
                 return CloudSpeech.Failed(CloudError.SERVER, code)
@@ -85,7 +83,7 @@ class CloudVoice(private val context: Context, private val baseUrl: String, priv
             temp.writeBytes(bytes)
             if (!temp.renameTo(cached)) {
                 temp.delete()
-                return CloudSpeech.Failed(CloudError.SERVER)
+                return CloudSpeech.Failed(CloudError.SERVER, code)
             }
             trimCache()
             CloudSpeech.Ready(cached)

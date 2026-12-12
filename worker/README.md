@@ -4,6 +4,7 @@ A small Cloudflare Worker that sits between the Android app and Google Gemini.
 
 - `POST /chat` with `{ "lang": "ar", "messages": [{ "role": "user", "text": "..." }] }`
 - returns `{ "reply": "..." }` or `{ "error": "..." }`
+- `POST /tts` with `{ "text": "..." }` returns generated WAV audio from Gemini TTS. Requires the `GEMINI_API_KEY` Worker secret.
 
 The Gemini API key is never in this repository. It lives as the Worker secret `GEMINI_API_KEY`.
 

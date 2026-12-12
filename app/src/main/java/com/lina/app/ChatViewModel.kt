@@ -22,9 +22,8 @@ data class ChatUiState(
     val recognitionReady: Boolean = true,
     val ttsReady: Boolean = true,
     val notice: String? = null,
-    val cloudStatus: String? = null,
     val handsFree: Boolean = false,
-    val voiceMode: String = ChatStore.VOICE_MODE_CLOUD,
+    val voiceMode: String = ChatStore.VOICE_MODE_AUTO,
     val voices: List<VoiceOption> = emptyList(),
     val currentVoice: String? = null
 )
@@ -209,15 +208,30 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun voiceTag(language: String): String = if (language == "en") "en-US" else "ar-EG"
 
     /**
-     * The Egyptian voice comes from the Worker (Azure ar-EG neural). The phone voice is
+     * The Egyptian voice comes from Gemini TTS through the Worker. The phone voice is
      * only a fallback, used when the call fails, with a short Arabic line saying so.
      */
     private fun speakReply(text: String) {
         val snapshot = _state.value
-        if (snapshot.language == "ar" && snapshot.voiceMode == ChatStore.VOICE_MODE_CLOUD) {
-            speakCloud(text)
-        } else {
-            speakWithPhone(text)
+        when {
+            snapshot.language != "ar" -> speakWithPhone(text)
+            snapshot.voiceMode == ChatStore.VOICE_MODE_PHONE -> speakWithPhone(text)
+            snapshot.voiceMode == ChatStore.VOICE_MODE_AUTO && !hasValidatedInternet() -> speakWithPhone(text)
+            else -> speakCloud(text)
+        }
+    }
+
+    /** Automatic mode avoids a slow cloud timeout when the device is clearly offline. */
+    private fun hasValidatedInternet(): Boolean {
+        return try {
+            val manager = getApplication<Application>().getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
+                    as android.net.ConnectivityManager
+            val network = manager.activeNetwork ?: return false
+            val capabilities = manager.getNetworkCapabilities(network) ?: return false
+            capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -227,14 +241,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             when (fetched) {
                 is CloudSpeech.Ready -> cloud.play(
                     file = fetched.file,
-                    onStart = {
-                        onMain {
-                            _state.value = _state.value.copy(
-                                speaking = true,
-                                cloudStatus = uiText(_state.value.language).voiceCloudOk
-                            )
-                        }
-                    },
+                    onStart = { onMain { _state.value = _state.value.copy(speaking = true) } },
                     onDone = {
                         onMain {
                             _state.value = _state.value.copy(speaking = false)
@@ -243,7 +250,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     },
                     onFailed = {
                         onMain {
-                            showCloudError(CloudError.SERVER, 0)
+                            showCloudError(CloudError.SERVER)
                             speakWithPhone(text)
                         }
                     }
@@ -262,15 +269,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.ttsReady) voice.speak(text) else resumeListeningIfHandsFree()
     }
 
-    private fun showCloudError(kind: CloudError, code: Int) {
+    private fun showCloudError(kind: CloudError, code: Int = 0) {
         val text = uiText(_state.value.language)
-        val base = when (kind) {
+        val message = when (kind) {
             CloudError.NOT_CONFIGURED -> text.voiceCloudNotSetUp
             CloudError.QUOTA -> text.voiceCloudQuota
             else -> text.voiceCloudFailed
         }
-        val message = if (code > 0) base + " (" + code + ")" else base
-        _state.value = _state.value.copy(notice = message, cloudStatus = message)
+        val shown = if (code > 0) message + " (" + code + ")" else message
+        _state.value = _state.value.copy(notice = shown)
     }
 
     private fun onMain(block: () -> Unit) {

@@ -55,7 +55,10 @@ class ChatStore(context: Context) {
 
     fun loadHandsFree(): Boolean = prefs.getBoolean(KEY_HANDS_FREE, false)
 
-    fun loadVoiceMode(): String = prefs.getString(KEY_VOICE_MODE, VOICE_MODE_CLOUD) ?: VOICE_MODE_CLOUD
+    fun loadVoiceMode(): String {
+        val saved = prefs.getString(KEY_VOICE_MODE, VOICE_MODE_AUTO) ?: VOICE_MODE_AUTO
+        return if (saved in setOf(VOICE_MODE_AUTO, VOICE_MODE_CLOUD, VOICE_MODE_PHONE)) saved else VOICE_MODE_AUTO
+    }
 
     fun saveVoiceMode(mode: String) {
         prefs.edit().putString(KEY_VOICE_MODE, mode).apply()
@@ -79,5 +82,6 @@ class ChatStore(context: Context) {
         const val KEY_VOICE_MODE = "voice_mode"
         const val VOICE_MODE_CLOUD = "cloud"
         const val VOICE_MODE_PHONE = "phone"
+        const val VOICE_MODE_AUTO = "auto"
     }
 }
