@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val stableKeystore: String? = System.getenv("LINA_KEYSTORE")
+
 android {
     namespace = "com.lina.app"
     compileSdk = 34
@@ -11,13 +13,29 @@ android {
         applicationId = "com.lina.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
 
         buildConfigField("String", "LINA_API_URL", "\"https://lina-api.hanyezzataziz.workers.dev\"")
     }
 
+    signingConfigs {
+        if (stableKeystore != null) {
+            create("stable") {
+                storeFile = file(stableKeystore)
+                storePassword = System.getenv("LINA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("LINA_KEY_ALIAS")
+                keyPassword = System.getenv("LINA_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (stableKeystore != null) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+        }
         release {
             isMinifyEnabled = false
         }
