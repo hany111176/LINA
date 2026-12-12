@@ -139,6 +139,13 @@ fun SettingsScreen(
             }
         }
 
+        Text(
+            text = text.voiceCloudStatus + ": " + (state.cloudStatus ?: "-"),
+            color = if (state.cloudStatus == text.voiceCloudOk) LinaMuted else LinaErrorInk,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+
         if (state.voices.isEmpty()) {
             Text(
                 text = text.voiceNoEgyptianShort,

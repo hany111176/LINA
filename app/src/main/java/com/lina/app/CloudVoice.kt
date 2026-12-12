@@ -19,7 +19,7 @@ enum class CloudError {
 
 sealed class CloudSpeech {
     data class Ready(val file: File) : CloudSpeech()
-    data class Failed(val kind: CloudError) : CloudSpeech()
+    data class Failed(val kind: CloudError, val code: Int = 0) : CloudSpeech()
 }
 
 /**
@@ -62,17 +62,24 @@ class CloudVoice(private val context: Context, private val baseUrl: String, priv
 
             val code = conn.responseCode
             if (code == 503) {
-                return CloudSpeech.Failed(CloudError.NOT_CONFIGURED)
+                return CloudSpeech.Failed(CloudError.NOT_CONFIGURED, code)
             }
             if (code == 429) {
-                return CloudSpeech.Failed(CloudError.QUOTA)
+                return CloudSpeech.Failed(CloudError.QUOTA, code)
             }
             if (code !in 200..299) {
-                return CloudSpeech.Failed(CloudError.SERVER)
+                return CloudSpeech.Failed(CloudError.SERVER, code)
+            }
+
+            // A 200 that is not audio (an error page, a captive portal, a proxy) must not
+            // be handed to the player, or the failure looks like a silent one.
+            val contentType = conn.contentType ?: ""
+            if (!contentType.startsWith("audio", ignoreCase = true)) {
+                return CloudSpeech.Failed(CloudError.SERVER, code)
             }
 
             val bytes = conn.inputStream.use { it.readBytes() }
-            if (bytes.isEmpty()) return CloudSpeech.Failed(CloudError.EMPTY)
+            if (bytes.isEmpty()) return CloudSpeech.Failed(CloudError.EMPTY, code)
 
             val temp = File(cacheDir, fileName(clean) + ".part")
             temp.writeBytes(bytes)

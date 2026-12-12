@@ -56,7 +56,9 @@ data class UiText(
     val voiceSampleCloud: String,
     val voiceCloudFailed: String,
     val voiceCloudNotSetUp: String,
-    val voiceCloudQuota: String
+    val voiceCloudQuota: String,
+    val voiceCloudOk: String,
+    val voiceCloudStatus: String
 )
 
 fun uiText(language: String): UiText = if (language == "en") {
@@ -80,7 +82,7 @@ fun uiText(language: String): UiText = if (language == "en") {
         errorServer = "The server isn't answering properly. Try again in a moment.",
         errorTimeout = "The answer took too long. Try again.",
         errorEmpty = "I didn't get an answer that time. Try again.",
-        about = "LINA 0.5.0 - conversation with Gemini through a private server, plus the phone's own speech recognition and voice. No API key is stored in the app.",
+        about = "LINA 0.5.1 (7) - conversation with Gemini through a private server, plus the phone's own speech recognition and voice. No API key is stored in the app.",
         voiceStart = "Voice",
         voiceStop = "Stop",
         voiceListening = "Listening",
@@ -116,7 +118,9 @@ fun uiText(language: String): UiText = if (language == "en") {
         voiceSampleCloud = "Hear Egyptian voice",
         voiceCloudFailed = "The Egyptian voice is not answering, so I will use the phone voice.",
         voiceCloudNotSetUp = "The Egyptian voice is not set up yet.",
-        voiceCloudQuota = "The Egyptian voice is unavailable right now, back to the phone voice."
+        voiceCloudQuota = "The Egyptian voice is unavailable right now, back to the phone voice.",
+        voiceCloudOk = "working",
+        voiceCloudStatus = "Egyptian voice last try"
     )
 } else {
     UiText(
@@ -139,7 +143,7 @@ fun uiText(language: String): UiText = if (language == "en") {
         errorServer = "السيرفر مش بيرد صح. جرب تاني بعد لحظة.",
         errorTimeout = "الرد اتأخر أوي. جرب تاني.",
         errorEmpty = "ماجاليش رد المرة دي. جرب تاني.",
-        about = "لينا 0.5.0 - محادثة مع Gemini عن طريق سيرفر خاص، ومعه التعرف على الكلام وصوت الموبايل. مفيش أي مفتاح API متخزن في التطبيق.",
+        about = "لينا 0.5.1 (7) - محادثة مع Gemini عن طريق سيرفر خاص، ومعه التعرف على الكلام وصوت الموبايل. مفيش أي مفتاح API متخزن في التطبيق.",
         voiceStart = "صوت",
         voiceStop = "وقف",
         voiceListening = "بسمعك",
@@ -175,6 +179,8 @@ fun uiText(language: String): UiText = if (language == "en") {
         voiceSampleCloud = "اسمع الصوت المصري",
         voiceCloudFailed = "الصوت المصري مش راضي يشتغل، هكلمك بصوت الموبايل.",
         voiceCloudNotSetUp = "الصوت المصري لسه مش متظبط.",
-        voiceCloudQuota = "الصوت المصري مش متاح دلوقتي، هرجع لصوت الموبايل."
+        voiceCloudQuota = "الصوت المصري مش متاح دلوقتي، هرجع لصوت الموبايل.",
+        voiceCloudOk = "شغال",
+        voiceCloudStatus = "آخر محاولة للصوت المصري"
     )
 }

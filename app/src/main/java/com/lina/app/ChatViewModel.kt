@@ -22,6 +22,7 @@ data class ChatUiState(
     val recognitionReady: Boolean = true,
     val ttsReady: Boolean = true,
     val notice: String? = null,
+    val cloudStatus: String? = null,
     val handsFree: Boolean = false,
     val voiceMode: String = ChatStore.VOICE_MODE_CLOUD,
     val voices: List<VoiceOption> = emptyList(),
@@ -226,7 +227,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             when (fetched) {
                 is CloudSpeech.Ready -> cloud.play(
                     file = fetched.file,
-                    onStart = { onMain { _state.value = _state.value.copy(speaking = true) } },
+                    onStart = {
+                        onMain {
+                            _state.value = _state.value.copy(
+                                speaking = true,
+                                cloudStatus = uiText(_state.value.language).voiceCloudOk
+                            )
+                        }
+                    },
                     onDone = {
                         onMain {
                             _state.value = _state.value.copy(speaking = false)
@@ -235,14 +243,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     },
                     onFailed = {
                         onMain {
-                            _state.value = _state.value.copy(speaking = false)
+                            showCloudError(CloudError.SERVER, 0)
                             speakWithPhone(text)
                         }
                     }
                 )
                 is CloudSpeech.Failed -> {
                     onMain {
-                        showCloudError(fetched.kind)
+                        showCloudError(fetched.kind, fetched.code)
                         speakWithPhone(text)
                     }
                 }
@@ -254,14 +262,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.ttsReady) voice.speak(text) else resumeListeningIfHandsFree()
     }
 
-    private fun showCloudError(kind: CloudError) {
+    private fun showCloudError(kind: CloudError, code: Int) {
         val text = uiText(_state.value.language)
-        val message = when (kind) {
+        val base = when (kind) {
             CloudError.NOT_CONFIGURED -> text.voiceCloudNotSetUp
             CloudError.QUOTA -> text.voiceCloudQuota
             else -> text.voiceCloudFailed
         }
-        _state.value = _state.value.copy(notice = message)
+        val message = if (code > 0) base + " (" + code + ")" else base
+        _state.value = _state.value.copy(notice = message, cloudStatus = message)
     }
 
     private fun onMain(block: () -> Unit) {
