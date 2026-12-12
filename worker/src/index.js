@@ -86,7 +86,13 @@ function cors(response) {
 // The model returns raw 24 kHz PCM, which we wrap in a WAV header here.
 // ---------------------------------------------------------------------------
 
-const DEFAULT_TTS_MODEL = "gemini-2.5-flash-preview-tts";
+const DEFAULT_TTS_MODEL = "gemini-3.1-flash-tts-preview";
+// Used when the primary model has used up its own allowance for the day.
+const FALLBACK_TTS_MODEL = "gemini-2.5-flash-preview-tts";
+// The free tier allows three speech requests a minute on the primary model.
+const TTS_PER_MINUTE = 3;
+const TTS_PACING_WINDOW_MS = 60000;
+const TTS_MAX_WAIT_MS = 8000;
 const DEFAULT_TTS_VOICE = "Kore";
 const MAX_TTS_CHARS = 2000;
 const TTS_CACHE_SECONDS = 604800;
@@ -181,6 +187,26 @@ function pcmToWav(pcm, sampleRate) {
   return out;
 }
 
+
+// Best effort pacing for the free tier: three speech requests a minute. A short wait
+// is absorbed here; a long one is refused so the app can fall back instead of hanging.
+let recentSpeech = [];
+
+async function paceSpeech() {
+  const now = Date.now();
+  recentSpeech = recentSpeech.filter((t) => now - t < TTS_PACING_WINDOW_MS);
+  if (recentSpeech.length >= TTS_PER_MINUTE) {
+    const wait = TTS_PACING_WINDOW_MS - (now - recentSpeech[0]) + 250;
+    if (wait > TTS_MAX_WAIT_MS) {
+      return { ok: false, retryAfter: Math.ceil(wait / 1000) };
+    }
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    return paceSpeech();
+  }
+  recentSpeech.push(Date.now());
+  return { ok: true };
+}
+
 async function handleTts(request, env) {
   if (!env.GEMINI_API_KEY) {
     return cors(json({ error: "tts_not_configured" }, 503));
@@ -217,13 +243,18 @@ async function handleTts(request, env) {
     "gemini-3.1-flash-tts-preview"
   ];
   const requestedModel = body && typeof body.model === "string" ? body.model : "";
-  const model = allowedModels.includes(requestedModel)
+  const primaryModel = allowedModels.includes(requestedModel)
     ? requestedModel
     : env.GEMINI_TTS_MODEL || DEFAULT_TTS_MODEL;
+  // An explicitly requested model is used alone, so a caller can pin one model
+  // (for measuring its own daily allowance) instead of falling through to the other.
+  const modelChain = (requestedModel && allowedModels.includes(requestedModel)) || primaryModel === FALLBACK_TTS_MODEL
+    ? [primaryModel]
+    : [primaryModel, FALLBACK_TTS_MODEL];
 
   const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
   const cacheKey = cache
-    ? new Request("https://lina-tts.internal/" + (await sha256Hex(model + "|" + voice + "|" + styleKey + "|" + text)) + ".wav")
+    ? new Request("https://lina-tts.internal/" + (await sha256Hex(primaryModel + "|" + voice + "|" + styleKey + "|" + text)) + ".wav")
     : null;
 
   if (cache && cacheKey) {
@@ -239,41 +270,63 @@ async function handleTts(request, env) {
     }
   }
 
-  const endpoint =
-    "https://generativelanguage.googleapis.com/v1beta/models/" +
-    encodeURIComponent(model) +
-    ":generateContent";
+  let res = null;
+  let lastDetail = "";
+  let lastStatus = 0;
+  let lastModel = primaryModel;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 60000);
+  for (const candidateModel of modelChain) {
+    lastModel = candidateModel;
+    const paced = await paceSpeech();
+    if (!paced.ok) {
+      return cors(json({ error: "tts_pacing", retry_after: paced.retryAfter }, 429));
+    }
+    const endpoint =
+      "https://generativelanguage.googleapis.com/v1beta/models/" +
+      encodeURIComponent(candidateModel) +
+      ":generateContent";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45000);
+    try {
+      const attempt = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-goog-api-key": env.GEMINI_API_KEY
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
+          }
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (attempt.ok) {
+        res = attempt;
+        break;
+      }
+      lastDetail = await attempt.text();
+      lastStatus = attempt.status;
+    } catch (e) {
+      clearTimeout(timer);
+      lastDetail = String(e && e.message || e);
+      lastStatus = 0;
+    }
+  }
+
+  if (!res) {
+    const code = lastStatus === 401 || lastStatus === 403
+      ? "tts_auth"
+      : lastStatus === 429
+        ? "tts_quota"
+        : "tts_upstream";
+    return cors(json({ error: code, status: lastStatus, model: lastModel, detail: lastDetail.slice(0, 1200) }, 502));
+  }
 
   try {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-goog-api-key": env.GEMINI_API_KEY
-      },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseModalities: ["AUDIO"],
-          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
-        }
-      }),
-      signal: controller.signal
-    });
-
-    if (!res.ok) {
-      const detail = await res.text();
-      const code = res.status === 401 || res.status === 403
-        ? "tts_auth"
-        : res.status === 429
-          ? "tts_quota"
-          : "tts_upstream";
-      return cors(json({ error: code, status: res.status, detail: detail.slice(0, 1200) }, 502));
-    }
-
     const data = await res.json();
     const candidate = data && data.candidates && data.candidates[0];
     const parts = (candidate && candidate.content && candidate.content.parts) || [];
@@ -319,14 +372,12 @@ async function handleTts(request, env) {
           "x-lina-cache": "miss",
           "x-lina-voice": voice,
           "x-lina-style": styleKey,
-          "x-lina-model": model
+          "x-lina-model": primaryModel
         }
       })
     );
   } catch (e) {
     return cors(json({ error: "tts_timeout_or_network" }, 504));
-  } finally {
-    clearTimeout(timer);
   }
 }
 
