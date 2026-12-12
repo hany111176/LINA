@@ -334,10 +334,20 @@ export default {
     }
 
     // A shared header the app sends, so the URL alone is not enough to spend his quota.
-    // Set LINA_APP_TOKEN as a Worker secret; when it is missing the door is open (dev only).
-    if (env.LINA_APP_TOKEN) {
-      const provided = request.headers.get("x-lina-key") || "";
-      if (provided !== env.LINA_APP_TOKEN) {
+    // LINA_APP_TOKEN may hold more than one token, comma separated, so a build that
+    // shipped with an older value keeps working while a new one rolls out.
+    // Chat requests without any token are allowed until LINA_GRACE_UNTIL, so an older
+    // APK he already has installed does not hit a wall mid-install. /tts always needs it.
+    const tokens = (env.LINA_APP_TOKEN || "")
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (tokens.length > 0) {
+      const provided = (request.headers.get("x-lina-key") || "").trim();
+      const known = tokens.includes(provided);
+      const graceUntil = env.LINA_GRACE_UNTIL ? Date.parse(env.LINA_GRACE_UNTIL) : 0;
+      const inGrace = url.pathname === "/chat" && Date.now() < graceUntil;
+      if (!known && !inGrace) {
         return cors(json({ error: "unauthorized" }, 401));
       }
     }
