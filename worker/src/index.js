@@ -93,9 +93,14 @@ const TTS_CACHE_SECONDS = 604800;
 
 // Voices that can plausibly read LINA's lines.
 const TTS_VOICES = [
+  // female
   "Kore", "Leda", "Aoede", "Zephyr", "Callirrhoe", "Autonoe",
   "Despina", "Erinome", "Laomedeia", "Achernar", "Pulcherrima",
-  "Vindemiatrix", "Sulafat", "Gacrux", "Algieba"
+  "Vindemiatrix", "Sulafat", "Gacrux",
+  // male
+  "Charon", "Puck", "Fenrir", "Orus", "Iapetus", "Enceladus",
+  "Umbriel", "Algieba", "Algenib", "Rasalgethi", "Alnilam",
+  "Schedar", "Achird", "Zubenelgenubi", "Sadaltager"
 ];
 
 // How the text is introduced to the model. The wording of this line decides
@@ -108,7 +113,19 @@ const TTS_STYLES = {
     "اقرأي الكلام ده بلهجة مصرية عامية زي بنت من القاهرة بتتكلم مع صاحبها، بصوت دافي وطبيعي، من غير فصحى: " + text,
   c: (text) =>
     "Read this aloud in Egyptian colloquial Arabic. Warm, friendly, conversational female voice. " +
-    "Do not read it in Modern Standard Arabic: " + text
+    "Do not read it in Modern Standard Arabic: " + text,
+  // adult Egyptian man, talking to someone in front of him. Not a newsreader, not a narrator.
+  m: (text) =>
+    "اقرأ الكلام ده بصوت راجل مصري كبير، بيتكلم عادي مع واحد قدامه في الصيدلية، " +
+    "بلهجة مصرية عامية وطبيعية، من غير فصحى، ومن غير نبرة مذيع أو راوي، وبطء طبيعي: " + text,
+  // the same man, annoyed and raising his voice, still clear
+  s: (text) =>
+    "اقرأ الكلام ده بصوت راجل مصري زعلان وبيرفع صوته، زعيق طبيعي مش تمثيل، " +
+    "ومن غير فصحى، والكلام لازم يفضل واضح ومفهوم: " + text,
+  // the customer: hurried, a bit irritated, ordinary speech
+  p: (text) =>
+    "اقرأ الكلام ده بصوت راجل مصري زبون مستعجل ومتنرفز شوية، بيتكلم عادي وسريع شوية، " +
+    "بلهجة مصرية عامية، من غير فبركة ولا تمثيل: " + text
 };
 
 function xmlEscapeUnused() { return ""; }
@@ -254,7 +271,7 @@ async function handleTts(request, env) {
         : res.status === 429
           ? "tts_quota"
           : "tts_upstream";
-      return cors(json({ error: code, status: res.status, detail: detail.slice(0, 300) }, 502));
+      return cors(json({ error: code, status: res.status, detail: detail.slice(0, 1200) }, 502));
     }
 
     const data = await res.json();
@@ -427,7 +444,7 @@ export default {
 
       if (!res.ok) {
         const detail = await res.text();
-        return cors(json({ error: "upstream", status: res.status, detail: detail.slice(0, 300) }, 502));
+        return cors(json({ error: "upstream", status: res.status, detail: detail.slice(0, 1200) }, 502));
       }
 
       const data = await res.json();
