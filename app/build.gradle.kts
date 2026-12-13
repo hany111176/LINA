@@ -14,8 +14,8 @@ android {
         applicationId = "com.lina.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.6.1"
+        versionCode = 9
+        versionName = "0.7.0"
 
         buildConfigField("String", "LINA_API_URL", "\"https://lina-api.hanyezzataziz.workers.dev\"")
         buildConfigField("String", "LINA_APP_TOKEN", "\"$appToken\"")
