@@ -21,5 +21,14 @@ jobs:
           java-version: '17'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Compile Android debug APK
+      - name: Build Android debug APK
         run: ./gradlew assembleDebug --stacktrace --console=plain
+      - name: Verify APK exists
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload installable test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LINA-Android-test-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
