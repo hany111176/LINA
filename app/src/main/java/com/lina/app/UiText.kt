@@ -62,7 +62,7 @@ data class UiText(
 fun uiText(language: String): UiText = if (language == "en") {
     UiText(
         appName = "LINA",
-        tagline = "Your personal assistant",
+        tagline = "Your assistant · Despina voice",
         placeholder = "Type your message",
         send = "Send",
         settings = "Settings",
@@ -121,7 +121,7 @@ fun uiText(language: String): UiText = if (language == "en") {
 } else {
     UiText(
         appName = "لينا",
-        tagline = "مساعدتك الشخصية",
+        tagline = "مساعدتك الشخصية · صوت Despina",
         placeholder = "اكتب رسالتك",
         send = "إرسال",
         settings = "إعدادات",
