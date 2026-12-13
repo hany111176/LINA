@@ -59,8 +59,7 @@ class CloudVoice(private val context: Context, private val baseUrl: String, priv
 
             val payload = JSONObject()
                 .put("text", clean)
-                .put("voice", "Despina")
-                .put("style", "b")
+                .put("provider", "azure-speech")
             conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
 
             val code = conn.responseCode
@@ -145,7 +144,7 @@ class CloudVoice(private val context: Context, private val baseUrl: String, priv
     }
 
     private fun fileName(text: String): String {
-        val digest = MessageDigest.getInstance("SHA-1").digest((text + "|Despina|b|egyptian-voice-v3").toByteArray(Charsets.UTF_8))
+        val digest = MessageDigest.getInstance("SHA-1").digest((text + "|ar-EG-SalmaNeural|azure-speech-v1").toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) } + ".wav"
     }
 
