@@ -208,7 +208,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun voiceTag(language: String): String = if (language == "en") "en-US" else "ar-EG"
 
     /**
-     * The Egyptian voice comes from Gemini TTS through the Worker. The phone voice is
+     * The Egyptian voice comes from Azure Speech ar-EG-SalmaNeural through the Worker. The phone voice is
      * only a fallback, used when the call fails, with a short Arabic line saying so.
      */
     private fun speakReply(text: String) {
