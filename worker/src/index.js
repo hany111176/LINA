@@ -207,6 +207,79 @@ async function paceSpeech() {
   return { ok: true };
 }
 
+async function handleEgyptianTts(request, env) {
+  if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) {
+    return cors(json({ error: "egyptian_tts_not_configured" }, 503));
+  }
+  let body;
+  try { body = await request.json(); }
+  catch (_) { return cors(json({ error: "bad_json" }, 400)); }
+
+  const text = cleanSpeechText(body && body.text);
+  if (!text) return cors(json({ error: "empty_text" }, 400));
+
+  const escapeXml = (value) => value.replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;"
+  })[ch]);
+
+  const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+  const cacheKey = cache
+    ? new Request("https://lina-tts.internal/" + (await sha256Hex("azure|ar-EG-SalmaNeural|v1|" + text)) + ".wav")
+    : null;
+  if (cache && cacheKey) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) {
+        const headers = new Headers(hit.headers);
+        headers.set("x-lina-cache", "hit");
+        return cors(new Response(hit.body, { status: 200, headers }));
+      }
+    } catch (_) {}
+  }
+
+  const region = String(env.AZURE_SPEECH_REGION).trim().toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(region)) return cors(json({ error: "bad_speech_region" }, 500));
+  const endpoint = "https://" + region + ".tts.speech.microsoft.com/cognitiveservices/v1";
+  const ssml = "<speak version='1.0' xml:lang='ar-EG'><voice name='ar-EG-SalmaNeural'>" +
+    escapeXml(text) + "</voice></speak>";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const upstream = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Ocp-Apim-Subscription-Key": env.AZURE_SPEECH_KEY,
+        "Content-Type": "application/ssml+xml",
+        "X-Microsoft-OutputFormat": "riff-24khz-16bit-mono-pcm",
+        "User-Agent": "LINA-Android"
+      },
+      body: ssml,
+      signal: controller.signal
+    });
+    if (!upstream.ok) {
+      const detail = (await upstream.text()).slice(0, 800);
+      return cors(json({ error: "azure_tts_upstream", status: upstream.status, detail }, 502));
+    }
+    const audio = await upstream.arrayBuffer();
+    if (!audio.byteLength) return cors(json({ error: "tts_empty_audio" }, 502));
+    const headers = {
+      "content-type": "audio/wav",
+      "cache-control": "public, max-age=" + TTS_CACHE_SECONDS,
+      "x-lina-voice": "ar-EG-SalmaNeural",
+      "x-lina-provider": "azure-speech"
+    };
+    if (cache && cacheKey) {
+      try { await cache.put(cacheKey, new Response(audio.slice(0), { status: 200, headers })); }
+      catch (_) {}
+    }
+    return cors(new Response(audio, { status: 200, headers }));
+  } catch (e) {
+    return cors(json({ error: "azure_tts_timeout_or_network" }, 504));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function handleTts(request, env) {
   if (!env.GEMINI_API_KEY) {
     return cors(json({ error: "tts_not_configured" }, 503));
@@ -470,7 +543,7 @@ export default {
     }
 
     if (request.method === "POST" && url.pathname === "/tts") {
-      return handleTts(request, env);
+      return handleEgyptianTts(request, env);
     }
 
     if (request.method !== "POST" || url.pathname !== "/chat") {
