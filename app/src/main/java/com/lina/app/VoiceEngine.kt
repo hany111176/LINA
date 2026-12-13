@@ -3,6 +3,8 @@ package com.lina.app
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -12,16 +14,7 @@ import android.speech.tts.Voice
 import java.util.Locale
 
 enum class VoiceErrorKind {
-    PERMISSION,
-    NO_RECOGNIZER,
-    NO_MATCH,
-    TIMEOUT,
-    NETWORK,
-    BUSY,
-    AUDIO,
-    LANGUAGE,
-    NO_TTS_VOICE,
-    UNKNOWN
+    PERMISSION, NO_RECOGNIZER, NO_MATCH, TIMEOUT, NETWORK, BUSY, AUDIO, LANGUAGE, NO_TTS_VOICE, UNKNOWN
 }
 
 data class VoiceOption(
@@ -31,11 +24,6 @@ data class VoiceOption(
     val needsNetwork: Boolean
 )
 
-/**
- * Wraps the phone's own speech recognition and text to speech.
- * The Arabic voice is chosen from the voices actually installed on the device,
- * preferring an Egyptian (ar-EG) one, and the choice is remembered by the caller.
- */
 class VoiceEngine(
     private val context: Context,
     private val onListeningChanged: (Boolean) -> Unit,
@@ -57,6 +45,9 @@ class VoiceEngine(
     private var arabicVoices: List<VoiceOption> = emptyList()
     private var egyptianVoices: List<VoiceOption> = emptyList()
     private var preferredVoiceName: String? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var speechGeneration = 0
+    private var lastUtteranceId: String? = null
 
     init {
         recognitionReady = try {
@@ -100,23 +91,43 @@ class VoiceEngine(
         if (engine != null) {
             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
-                    onSpeakingChanged(true)
+                    mainHandler.post {
+                        if (isCurrent(utteranceId)) onSpeakingChanged(true)
+                    }
                 }
 
                 override fun onDone(utteranceId: String?) {
-                    onSpeakingChanged(false)
-                    onSpokenFinished()
+                    mainHandler.post {
+                        if (utteranceId != null && utteranceId == lastUtteranceId) finishSpeech()
+                    }
                 }
 
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) {
-                    onSpeakingChanged(false)
-                    onSpokenFinished()
+                    mainHandler.post {
+                        if (isCurrent(utteranceId)) {
+                            try {
+                                tts?.stop()
+                            } catch (e: Exception) {
+                            }
+                            finishSpeech()
+                        }
+                    }
                 }
             })
         }
         loadVoices()
         applyVoice()
+    }
+
+    private fun isCurrent(utteranceId: String?): Boolean =
+        lastUtteranceId != null &&
+            utteranceId?.startsWith("$UTTERANCE_ID-$speechGeneration-") == true
+
+    private fun finishSpeech() {
+        lastUtteranceId = null
+        onSpeakingChanged(false)
+        onSpokenFinished()
     }
 
     private fun loadVoices() {
@@ -128,6 +139,13 @@ class VoiceEngine(
         }
         arabicVoices = voices
             .filter { it.locale.language == "ar" }
+            .filterNot { it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true }
+            .sortedWith(
+                compareByDescending<Voice> { it.locale.country.equals("EG", ignoreCase = true) }
+                    .thenByDescending { it.quality }
+                    .thenBy { it.isNetworkConnectionRequired }
+                    .thenBy { it.name }
+            )
             .map { voice ->
                 VoiceOption(
                     name = voice.name,
@@ -136,14 +154,6 @@ class VoiceEngine(
                     needsNetwork = voice.isNetworkConnectionRequired
                 )
             }
-            .sortedWith(
-                compareByDescending<VoiceOption> { it.isEgyptian }
-                    .thenBy { it.localeLabel }
-                    .thenBy { it.name }
-            )
-        // Only Egyptian voices are offered. A generic Arabic voice reads Egyptian words
-        // in Modern Standard and sounds like a call centre, so it is never shown as a
-        // choice. It stays as the fallback when the cloud voice cannot be reached.
         egyptianVoices = arabicVoices.filter { it.isEgyptian }
     }
 
@@ -157,21 +167,19 @@ class VoiceEngine(
         }
 
         if (!languageTag.startsWith("ar")) {
-            // English mode: no Arabic voice picking, just use the phone's English voice.
             val result = try {
                 engine.setLanguage(Locale.forLanguageTag(languageTag))
             } catch (e: Exception) {
                 TextToSpeech.LANG_NOT_SUPPORTED
             }
-            ttsVoiceReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
+            ttsVoiceReady = result != TextToSpeech.LANG_MISSING_DATA &&
+                result != TextToSpeech.LANG_NOT_SUPPORTED
             notifyReady()
             onVoicesChanged(emptyList(), engine.voice?.name)
             return
         }
 
-        if (arabicVoices.isEmpty()) {
-            loadVoices()
-        }
+        if (arabicVoices.isEmpty()) loadVoices()
 
         val chosen = when {
             preferredVoiceName != null -> egyptianVoices.firstOrNull { it.name == preferredVoiceName }
@@ -179,7 +187,6 @@ class VoiceEngine(
         } ?: egyptianVoices.firstOrNull() ?: arabicVoices.firstOrNull()
 
         if (chosen == null) {
-            // No Arabic voice installed at all.
             ttsVoiceReady = false
             notifyReady()
             onVoicesChanged(emptyList(), null)
@@ -202,7 +209,6 @@ class VoiceEngine(
             val voice = engine.voices?.firstOrNull { it.name == chosen.name }
             if (voice != null) engine.voice = voice
         } catch (e: Exception) {
-            // keep the engine's own choice
         }
 
         ttsVoiceReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
@@ -213,7 +219,6 @@ class VoiceEngine(
                 engine.setSpeechRate(1.0f)
                 engine.setPitch(1.0f)
             } catch (e: Exception) {
-                // cosmetic only
             }
         }
         notifyReady()
@@ -265,7 +270,6 @@ class VoiceEngine(
         try {
             recognizer?.stopListening()
         } catch (e: Exception) {
-            // nothing to stop
         }
         onListeningChanged(false)
     }
@@ -276,35 +280,73 @@ class VoiceEngine(
             if (!ttsVoiceReady) onError(VoiceErrorKind.NO_TTS_VOICE)
             return
         }
-        val params = Bundle()
+        val chunks = splitForSpeech(cleanForSpeech(text))
+        if (chunks.isEmpty()) return
+
+        speechGeneration++
+        lastUtteranceId = "$UTTERANCE_ID-$speechGeneration-${chunks.lastIndex}"
         onSpeakingChanged(true)
-        try {
-            engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, UTTERANCE_ID)
-        } catch (e: Exception) {
-            onSpeakingChanged(false)
+
+        for ((index, chunk) in chunks.withIndex()) {
+            val mode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            val id = "$UTTERANCE_ID-$speechGeneration-$index"
+            val result = try {
+                engine.speak(chunk, mode, Bundle(), id)
+            } catch (e: Exception) {
+                TextToSpeech.ERROR
+            }
+            if (result == TextToSpeech.ERROR) {
+                stopSpeaking()
+                onError(VoiceErrorKind.UNKNOWN)
+                return
+            }
         }
     }
 
+    private fun cleanForSpeech(text: String): String =
+        text
+            .replace(Regex("(?m)^\\s*(#{1,6}|[-*•])\\s+"), "")
+            .replace(Regex("[*`#]+"), "")
+            .trim()
+
+    private fun splitForSpeech(text: String): List<String> {
+        val limit = minOf(TextToSpeech.getMaxSpeechInputLength() - 1, MAX_CHUNK_CHARS)
+        val chunks = mutableListOf<String>()
+        var rest = text
+        while (rest.length > limit) {
+            val window = rest.substring(0, limit)
+            var cut = window.indexOfLast { it == '.' || it == '!' || it == '?' || it == '؟' || it == '\n' }
+            if (cut <= 0) cut = window.lastIndexOf(' ')
+            if (cut <= 0) cut = limit - 1
+            chunks.add(rest.substring(0, cut + 1).trim())
+            rest = rest.substring(cut + 1).trim()
+        }
+        if (rest.isNotEmpty()) chunks.add(rest)
+        return chunks.filter { it.isNotEmpty() }
+    }
+
     fun stopSpeaking() {
+        speechGeneration++
+        lastUtteranceId = null
         try {
             tts?.stop()
         } catch (e: Exception) {
-            // nothing to stop
         }
         onSpeakingChanged(false)
     }
 
     fun destroy() {
+        speechGeneration++
+        lastUtteranceId = null
+        mainHandler.removeCallbacksAndMessages(null)
         try {
             recognizer?.destroy()
         } catch (e: Exception) {
-            // ignore
         }
         recognizer = null
         try {
             tts?.shutdown()
         } catch (e: Exception) {
-            // ignore
         }
         tts = null
     }
@@ -315,9 +357,7 @@ class VoiceEngine(
         }
 
         override fun onBeginningOfSpeech() = Unit
-
         override fun onRmsChanged(rmsdB: Float) = Unit
-
         override fun onBufferReceived(buffer: ByteArray?) = Unit
 
         override fun onEndOfSpeech() {
@@ -332,11 +372,7 @@ class VoiceEngine(
         override fun onResults(results: Bundle?) {
             onListeningChanged(false)
             val text = firstResult(results)
-            if (text.isNullOrBlank()) {
-                onError(VoiceErrorKind.NO_MATCH)
-            } else {
-                onFinal(text)
-            }
+            if (text.isNullOrBlank()) onError(VoiceErrorKind.NO_MATCH) else onFinal(text)
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
@@ -356,14 +392,18 @@ class VoiceEngine(
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> VoiceErrorKind.PERMISSION
         SpeechRecognizer.ERROR_NO_MATCH -> VoiceErrorKind.NO_MATCH
         SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> VoiceErrorKind.TIMEOUT
-        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> VoiceErrorKind.NETWORK
+        SpeechRecognizer.ERROR_NETWORK,
+        SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> VoiceErrorKind.NETWORK
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> VoiceErrorKind.BUSY
         SpeechRecognizer.ERROR_AUDIO -> VoiceErrorKind.AUDIO
-        SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_SERVER -> VoiceErrorKind.UNKNOWN
+        12, 13 -> VoiceErrorKind.LANGUAGE
+        SpeechRecognizer.ERROR_CLIENT,
+        SpeechRecognizer.ERROR_SERVER -> VoiceErrorKind.UNKNOWN
         else -> VoiceErrorKind.UNKNOWN
     }
 
     private companion object {
         const val UTTERANCE_ID = "lina-reply"
+        const val MAX_CHUNK_CHARS = 3500
     }
 }
