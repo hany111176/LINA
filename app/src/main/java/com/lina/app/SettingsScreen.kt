@@ -142,14 +142,38 @@ fun SettingsScreen(
             modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onSampleCloudVoice) {
-                Text(text = text.voiceSampleCloud, color = LinaPurple, fontSize = 14.sp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White, RoundedCornerShape(16.dp))
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (language == "ar") "صوت لينا الأساسي" else "LINA's default voice",
+                    color = LinaInk,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (language == "ar") "Despina · صوت أنثوي ناعم · لهجة مصرية" else "Despina · soft female voice · Egyptian Arabic",
+                    color = LinaMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
             }
-            if (state.ttsReady) {
-                TextButton(onClick = onSamplePhoneVoice) {
-                    Text(text = text.voiceSamplePhone, color = LinaInk, fontSize = 14.sp)
-                }
+            Button(
+                onClick = onSampleCloudVoice,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = LinaPurple)
+            ) {
+                Text(text = if (language == "ar") "اسمع لينا" else "Hear LINA")
+            }
+        }
+        if (state.ttsReady) {
+            TextButton(onClick = onSamplePhoneVoice) {
+                Text(text = text.voiceSamplePhone, color = LinaInk, fontSize = 13.sp)
             }
         }
 
