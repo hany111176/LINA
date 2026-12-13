@@ -37,10 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 
-val LinaPurple = Color(0xFF6C4CE0)
-val LinaInk = Color(0xFF221B3A)
-val LinaMuted = Color(0xFF7A7390)
-val LinaCanvas = Color(0xFFF6F4FB)
+val LinaPurple = Color(0xFF176B87)
+val LinaInk = Color(0xFF183247)
+val LinaMuted = Color(0xFF66808F)
+val LinaCanvas = Color(0xFFF1F7FA)
 val LinaErrorBg = Color(0xFFFDECEC)
 val LinaErrorInk = Color(0xFFB3261E)
 val LinaVoiceRed = Color(0xFFD93B3B)
