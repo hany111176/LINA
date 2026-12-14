@@ -516,9 +516,9 @@ export default {
         json({
           ok: true,
           service: "lina-api",
-          tts: !!env.GEMINI_API_KEY,
-          tts_voice: env.GEMINI_TTS_VOICE || DEFAULT_TTS_VOICE,
-          tts_model: env.GEMINI_TTS_MODEL || DEFAULT_TTS_MODEL
+          tts: !!(env.AZURE_SPEECH_KEY && env.AZURE_SPEECH_REGION),
+          tts_voice: "ar-EG-SalmaNeural",
+          tts_provider: "azure-speech"
         })
       );
     }
