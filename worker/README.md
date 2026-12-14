@@ -1,22 +1,28 @@
 # LINA relay Worker
 
-A small Cloudflare Worker that sits between the Android app and Google Gemini.
+Cloudflare Worker for the LINA Android app.
 
-- `POST /chat` with `{ "lang": "ar", "messages": [{ "role": "user", "text": "..." }] }`
-- returns `{ "reply": "..." }` or `{ "error": "..." }`
-- `POST /tts` with `{ "text": "..." }` returns generated WAV audio from Gemini TTS. Requires the `GEMINI_API_KEY` Worker secret.
+- `POST /chat` accepts `{ "lang": "ar", "messages": [...] }` and returns `{ "reply": "..." }`.
+- `POST /tts` accepts `{ "text": "..." }` and returns WAV audio in Egyptian Arabic using Azure Speech voice `ar-EG-SalmaNeural`.
+- Chat uses the `GEMINI_API_KEY` Worker secret.
+- Egyptian speech uses the `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` Worker secrets.
+- The Android app token is supplied to the build as `LINA_APP_TOKEN`; secrets are not stored in source code.
 
-The Gemini API key is never in this repository. It lives as the Worker secret `GEMINI_API_KEY`.
+## Required Cloudflare secrets
+
+Configure these in the Cloudflare Worker dashboard under Settings → Variables and Secrets:
+
+- `GEMINI_API_KEY`
+- `AZURE_SPEECH_KEY`
+- `AZURE_SPEECH_REGION` (for example, the Azure resource region)
+- `LINA_APP_TOKEN`
+
+The Android app calls `https://lina-api.hanyezzataziz.workers.dev`. Its `/tts` route returns Azure Speech WAV audio directly; users do not need to install a separate voice pack.
 
 ## Deploy
 
-From this folder, with wrangler logged in to the Cloudflare account:
+From this folder, with Wrangler authenticated:
 
-```
+```sh
 npx wrangler deploy
-npx wrangler secret put GEMINI_API_KEY
 ```
-
-Or paste `src/index.js` into the Worker editor in the Cloudflare dashboard, then add `GEMINI_API_KEY` under Settings, Variables and Secrets.
-
-The app expects the Worker at `https://lina-api.hanyezzataziz.workers.dev` (set in `app/build.gradle.kts` as `LINA_API_URL`).
