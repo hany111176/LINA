@@ -23,7 +23,7 @@ data class ChatUiState(
     val ttsReady: Boolean = true,
     val notice: String? = null,
     val handsFree: Boolean = false,
-    val voiceMode: String = ChatStore.VOICE_MODE_AUTO,
+    val voiceMode: String = ChatStore.VOICE_MODE_CLOUD,
     val voices: List<VoiceOption> = emptyList(),
     val currentVoice: String? = null
 )
