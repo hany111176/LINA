@@ -124,7 +124,7 @@ fun SettingsScreen(
                 selected = state.voiceMode == ChatStore.VOICE_MODE_AUTO
             ) { onSetVoiceMode(ChatStore.VOICE_MODE_AUTO) }
             ChoiceButton(
-                label = if (language == "ar") "Gemini" else "Gemini",
+                label = if (language == "ar") "لينا المصري" else "LINA Egyptian",
                 selected = state.voiceMode == ChatStore.VOICE_MODE_CLOUD
             ) { onSetVoiceMode(ChatStore.VOICE_MODE_CLOUD) }
             ChoiceButton(
@@ -134,9 +134,9 @@ fun SettingsScreen(
         }
         Text(
             text = if (language == "ar")
-                "التلقائي يستخدم صوت Gemini عند توفر الإنترنت، ويرجع لصوت أندرويد عند عدم الاتصال أو تعذر الخدمة."
+                "التلقائي بيشغّل صوت لينا المصري من السحابة لما الإنترنت يكون متاح."
             else
-                "Automatic uses Gemini when online and falls back to Android when offline or unavailable.",
+                "Automatic uses LINA’s Egyptian cloud voice when internet is available.",
             color = LinaMuted,
             fontSize = 12.sp,
             modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
@@ -157,7 +157,7 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = if (language == "ar") "Despina · صوت أنثوي ناعم · لهجة مصرية" else "Despina · soft female voice · Egyptian Arabic",
+                    text = if (language == "ar") "Salma · صوت بنت مصرية طبيعي · Azure Speech" else "Salma · natural Egyptian female voice · Azure Speech",
                     color = LinaMuted,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 3.dp)
