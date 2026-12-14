@@ -214,8 +214,10 @@ async function paceSpeech() {
 }
 
 async function handleEgyptianTts(request, env) {
+  // Azure is preferred for the native Egyptian Salma voice. If its secrets are
+  // absent, use the existing Gemini speech service instead of returning silence.
   if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) {
-    return cors(json({ error: "egyptian_tts_not_configured" }, 503));
+    return handleTts(request, env);
   }
   let body;
   try { body = await request.json(); }
@@ -263,8 +265,13 @@ async function handleEgyptianTts(request, env) {
       signal: controller.signal
     });
     if (!upstream.ok) {
-      const detail = (await upstream.text()).slice(0, 800);
-      return cors(json({ error: "azure_tts_upstream", status: upstream.status, detail }, 502));
+      // Recover automatically from expired/misconfigured Azure credentials.
+      // The request body was already parsed, so recreate it for Gemini.
+      return handleTts(new Request(request.url, {
+        method: "POST",
+        headers: request.headers,
+        body: JSON.stringify({ text, voice: "Kore", style: "a" })
+      }), env);
     }
     const audio = await upstream.arrayBuffer();
     if (!audio.byteLength) return cors(json({ error: "tts_empty_audio" }, 502));
